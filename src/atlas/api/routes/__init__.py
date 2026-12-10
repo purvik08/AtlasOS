@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+from atlas.api.routes.apps import router as apps_router
 from atlas.api.routes.auth import router as auth_router
+from atlas.api.routes.bluetooth import router as bluetooth_router
 from atlas.api.routes.chat import chat_router, openai_router
 from atlas.api.routes.chat import router as sessions_router
 from atlas.api.routes.memory import router as memory_router
@@ -16,17 +18,19 @@ from atlas.api.routes.terminal import router as terminal_router
 from atlas.api.routes.voice import router as voice_router
 
 __all__ = [
+    "apps_router",
     "auth_router",
-    "system_router",
-    "models_router",
-    "providers_router",
+    "bluetooth_router",
     "chat_router",
-    "openai_router",
-    "sessions_router",
-    "network_router",
-    "voice_router",
     "memory_router",
+    "models_router",
+    "network_router",
+    "openai_router",
     "plugins_router",
-    "terminal_router",
+    "providers_router",
     "rag_router",
+    "sessions_router",
+    "system_router",
+    "terminal_router",
+    "voice_router",
 ]

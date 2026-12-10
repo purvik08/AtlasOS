@@ -449,7 +449,9 @@ REST + WebSocket routers mounted under `/v1` via `atlas.api.create_api_app` (fai
 
 | Router | Prefix / Endpoints |
 |--------|--------------------|
+| `apps` | `/v1/apps` — App list/info; launch and stop require admin (`503` when app runtime unavailable) |
 | `auth` | `/v1/auth` — Login (rate-limited), refresh, logout, kiosk PIN pairing, paired devices |
+| `bluetooth` | `/v1/bluetooth` — Adapter status and devices; power, scan, pair, connect, disconnect, trust, remove require admin |
 | `chat` | `/v1/chat` — Chat completions + OpenAI-compatible router |
 | `memory` | `/v1/memory` — Memory read/write/recall (delete requires admin) |
 | `models` | `/v1/models` — Model list/info; load/unload/download/delete require admin |

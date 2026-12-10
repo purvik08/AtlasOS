@@ -21,6 +21,18 @@ def _wire_composition_root(atlas_app: Any, config: Any, data_dir: str) -> None:
     if not isinstance(container, DependencyContainer):
         return
 
+    if not container.is_registered("config") and config is not None:
+        container.register_instance("config", config)
+    for attr, key in (
+        ("health_monitor", "health_monitor"),
+        ("heartbeat", "heartbeat_service"),
+        ("tasks", "task_manager"),
+        ("registry", "service_registry"),
+        ("_lifecycle", "lifecycle_manager"),
+    ):
+        if not container.is_registered(key) and hasattr(atlas_app, attr):
+            container.register_instance(key, getattr(atlas_app, attr))
+
     if not container.is_registered("ai_manager") and config is not None:
         from atlas.ai.manager import AIManager
         container.register_instance("ai_manager", AIManager(config))
@@ -134,8 +146,15 @@ def create_api_app(atlas_app: Any, *, data_dir: str | None = None) -> FastAPI:
         "memory_router",
         "plugins_router",
         "rag_router",
+        "bluetooth_router",
+        "apps_router",
     ):
         app.include_router(getattr(r, name), prefix=API_PREFIX, dependencies=auth_deps)
+
+    web_dir = Path(__file__).parent / "web"
+    if (web_dir / "index.html").exists():
+        from fastapi.staticfiles import StaticFiles
+        app.mount("/console", StaticFiles(directory=web_dir, html=True), name="console")
 
     return app
 

@@ -1,7 +1,7 @@
 [Unit]
 Description=Atlas OS Kiosk UI
 Documentation=https://github.com/purvik08/AtlasOS
-After=graphical.target network.target
+After=graphical.target atlas-api.service
 Wants=graphical.target
 PartOf=graphical.target
 
@@ -13,10 +13,13 @@ Environment=XAUTHORITY=/home/atlas/.Xauthority
 Environment=ATLAS_KIOSK_FULLSCREEN=1
 Environment=ATLAS_MODELS_DIR=/home/atlas/AtlasOS/models
 WorkingDirectory=/home/atlas/AtlasOS
-ExecStartPre=/bin/sleep 3
 ExecStart=/home/atlas/AtlasOS/.venv/bin/python -m atlas.ui.kiosk.main
 Restart=on-failure
 RestartSec=5
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ReadWritePaths=/home/atlas/AtlasOS/data /home/atlas/AtlasOS/models /home/atlas/AtlasOS/logs
 StandardOutput=append:/home/atlas/AtlasOS/logs/kiosk.log
 StandardError=append:/home/atlas/AtlasOS/logs/kiosk.log
 

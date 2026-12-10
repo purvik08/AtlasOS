@@ -85,7 +85,8 @@ class AIManager(IService):
     def __init__(self, config: AtlasConfig) -> None:
         self._config = config
         self._router = AIRouter(
-            default_role=ProviderRole(getattr(config.ai, "default_role", "auto"))
+            default_role=ProviderRole(getattr(config.ai, "default_role", "local")),
+            allow_cloud=bool(getattr(config.ai, "allow_cloud", False)),
         )
         self._session_manager = SessionManager(
             max_history_messages=getattr(config.ai, "max_history_messages", 50)
@@ -301,6 +302,8 @@ class AIManager(IService):
         session.add_user_message(user_message)
 
         provider = self._router.get(session.provider_name)
+        if provider.role is ProviderRole.CLOUD:
+            logger.info("Outbound cloud chat request to provider '%s'", provider.name)
         messages = session.get_messages()
         response = await provider.chat(messages, model_id=session.model_id, **kwargs)
 
@@ -332,6 +335,8 @@ class AIManager(IService):
         session.add_user_message(user_message)
 
         provider = self._router.get(session.provider_name)
+        if provider.role is ProviderRole.CLOUD:
+            logger.info("Outbound cloud chat request to provider '%s'", provider.name)
         messages = session.get_messages()
 
         accumulated: list[str] = []

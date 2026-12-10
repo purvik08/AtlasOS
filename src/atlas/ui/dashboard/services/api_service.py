@@ -278,9 +278,12 @@ class ApiService(QObject):
         self._worker.plugins_ready.connect(self._on_plugins_changed)
         self._worker.start()
 
-        # Periodic refresh timer (every 4 seconds)
+        # Periodic refresh timer with exponential backoff when backend is offline (M-06)
+        self._base_interval_ms = 4000
+        self._max_interval_ms = 60000
+        self._consecutive_errors = 0
         self._timer = QTimer(self)
-        self._timer.setInterval(4000)
+        self._timer.setInterval(self._base_interval_ms)
         self._timer.timeout.connect(self.refresh_all)
 
         # Data cache
@@ -767,6 +770,9 @@ class ApiService(QObject):
 
     def _on_data_ready(self, data: tuple[str, Any]) -> None:
         data_type, payload = data
+        self._consecutive_errors = 0
+        if self._timer.interval() != self._base_interval_ms:
+            self._timer.setInterval(self._base_interval_ms)
         if not self._connected:
             self._connected = True
             self.connection_status_changed.emit(True)
@@ -797,7 +803,11 @@ class ApiService(QObject):
 
     def _on_error(self, err: str) -> None:
         logger.debug("ApiService error reported: %s", err)
-        if "connect" in err.lower() or "503" in err:
+        self._consecutive_errors += 1
+        backoff_ms = min(self._base_interval_ms * (2 ** min(self._consecutive_errors, 4)), self._max_interval_ms)
+        if self._timer.interval() != backoff_ms:
+            self._timer.setInterval(backoff_ms)
+        if "connect" in err.lower() or "503" in err or "401" in err:
             if self._connected:
                 self._connected = False
                 self.connection_status_changed.emit(False)

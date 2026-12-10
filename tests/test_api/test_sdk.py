@@ -7,6 +7,7 @@ from httpx import ASGITransport, AsyncClient
 
 from atlas.api import create_api_app
 from atlas.api.sdk import AtlasSDK
+from atlas.auth.models import LoginRequest, Role
 from atlas.config.settings import AtlasConfig
 from atlas.runtime.application import AtlasApplication
 
@@ -34,10 +35,15 @@ async def sdk(fastapi_app, app):
     ai_mgr = app.container.resolve("ai_manager")
     await ai_mgr.start()
 
-    sdk_instance = AtlasSDK(base_url="http://test")
-    # Inject ASGI transport client
+    auth_mgr = fastapi_app.state.local_auth_manager
+    auth_mgr.create_user("testadmin", "testadminpass123", Role.ADMIN)
+    tok = auth_mgr.authenticate(LoginRequest(username="testadmin", password="testadminpass123")).access_token
+
+    sdk_instance = AtlasSDK(base_url="http://test", api_key=tok)
     sdk_instance._client = AsyncClient(
-        transport=ASGITransport(app=fastapi_app), base_url="http://test"
+        transport=ASGITransport(app=fastapi_app),
+        base_url="http://test",
+        headers={"Authorization": f"Bearer {tok}"},
     )
     yield sdk_instance
     await sdk_instance.close()

@@ -44,10 +44,9 @@ sync
 2. Wait ~90 seconds for first boot (SSH key regen + filesystem expand).
 3. The Pi reboots automatically after first boot.
 4. After second boot: Plymouth splash → kiosk appears fullscreen.
-5. Copy GGUF models over SSH:
+5. Copy GGUF models over SSH (key-only SSH; initial console password is generated on first boot):
    ```bash
    scp model.gguf atlas@<PI-IP>:/home/atlas/AtlasOS/models/
-   # password: atlas123
    ```
 6. The kiosk's Models screen will show your files after restart.
 

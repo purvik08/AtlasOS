@@ -1,6 +1,12 @@
-"""Atlas OS voice module.
+"""Atlas OS voice module."""
 
-Not yet implemented. Reserved by the Atlas OS project structure; this
-package will be filled in by a later module per the build roadmap (see
-docs/architecture and the top-level README).
-"""
+from atlas.voice.audio import AudioBackend, AudioDevice, SounddeviceBackend
+from atlas.voice.core import VoiceConfig, VoiceManager
+
+__all__ = [
+    "AudioBackend",
+    "AudioDevice",
+    "SounddeviceBackend",
+    "VoiceConfig",
+    "VoiceManager",
+]

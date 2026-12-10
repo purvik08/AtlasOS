@@ -1,6 +1,13 @@
-"""Atlas OS auth module.
+"""Atlas OS auth module."""
 
-Not yet implemented. Reserved by the Atlas OS project structure; this
-package will be filled in by a later module per the build roadmap (see
-docs/architecture and the top-level README).
-"""
+from atlas.auth.manager import LocalAuthManager, get_local_auth_manager
+from atlas.auth.models import LoginRequest, Role, TokenResponse, User
+
+__all__ = [
+    "LocalAuthManager",
+    "LoginRequest",
+    "Role",
+    "TokenResponse",
+    "User",
+    "get_local_auth_manager",
+]

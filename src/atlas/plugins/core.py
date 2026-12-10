@@ -9,6 +9,7 @@ import asyncio
 import importlib.util
 import json
 import logging
+import re
 import shutil
 import sys
 import tempfile
@@ -19,16 +20,27 @@ from typing import Any
 
 import yaml
 
-from atlas.utils import get_python_executable
 from atlas.plugins.permissions import (
     Permission,
     PermissionDeniedError,
     PermissionRegistry,
-    check_permission,
     get_permission_registry,
 )
+from atlas.utils import get_python_executable
 
 logger = logging.getLogger(__name__)
+
+_PLUGIN_NAME_RE = re.compile(r"^[a-z0-9][a-z0-9_-]{0,40}$")
+_MAX_ZIP_MEMBERS = 500
+_MAX_ZIP_UNCOMPRESSED_BYTES = 50 * 1024 * 1024  # 50 MiB
+
+
+def _validate_plugin_name(name: str) -> str:
+    if not _PLUGIN_NAME_RE.match(name):
+        raise ValueError(
+            f"Invalid plugin name {name!r}: must match ^[a-z0-9][a-z0-9_-]{{0,40}}$"
+        )
+    return name
 
 
 @dataclass
@@ -46,6 +58,7 @@ class PluginManifest:
     atlas_version: str = ">=0.1.0"
     permissions: list[str] = field(default_factory=list)
     config_schema: dict[str, Any] = field(default_factory=dict)
+    trusted: bool = False
 
     @classmethod
     def from_yaml(cls, path: Path) -> PluginManifest:
@@ -68,6 +81,7 @@ class PluginManifest:
             "atlas_version": self.atlas_version,
             "permissions": self.permissions,
             "config_schema": self.config_schema,
+            "trusted": self.trusted,
         }
 
 
@@ -130,6 +144,7 @@ class PluginManager:
                 if manifest_path.exists():
                     try:
                         manifest = PluginManifest.from_yaml(manifest_path)
+                        _validate_plugin_name(manifest.name)
                         enabled = False
                         self._plugins[manifest.name] = PluginInfo(
                             manifest=manifest,
@@ -198,18 +213,23 @@ class PluginManager:
         # Install dependencies
         await self._install_dependencies(plugin.manifest.dependencies)
 
-        # Load the plugin module
+        # Load the plugin module safely inside plugin_path
         entry_point = plugin.manifest.entry_point
         if ":" in entry_point:
             module_name, class_name = entry_point.split(":", 1)
         else:
             module_name, class_name = entry_point, "Plugin"
 
+        if not re.match(r"^[A-Za-z_][A-Za-z0-9_]*$", module_name):
+            raise ValueError(f"Unsafe plugin entry_point module: {module_name!r}")
+
+        entry_file = (plugin_path / f"{module_name}.py").resolve()
+        if not entry_file.is_relative_to(plugin_path.resolve()):
+            raise ValueError(f"Plugin entry_point escapes plugin directory: {entry_file}")
+
         try:
             unique_name = f"atlas.plugins.{name}.{module_name}"
-            spec = importlib.util.spec_from_file_location(
-                unique_name, plugin_path / f"{module_name}.py"
-            )
+            spec = importlib.util.spec_from_file_location(unique_name, entry_file)
             if spec is None or spec.loader is None:
                 raise ImportError(f"Could not load module {module_name} from {plugin_path}")
 
@@ -281,15 +301,23 @@ class PluginManager:
         logger.info("Plugin '%s' unloaded", name)
 
     async def _install_dependencies(self, dependencies: list[str]) -> None:
-        """Install plugin dependencies via pip."""
+        """Install strictly hash/version-pinned plugin dependencies only (H-04)."""
         if not dependencies:
             return
 
         for dep in dependencies:
+            if "==" not in dep or dep.startswith(("-", "git+", "http:", "https:", "file:")):
+                logger.warning("Refusing unpinned or remote plugin dependency: %s", dep)
+                raise ValueError(f"Plugin dependencies must be version-pinned (pkg==ver): {dep!r}")
             try:
-                logger.info("Installing plugin dependency: %s", dep)
+                logger.info("Installing pinned plugin dependency: %s", dep)
                 proc = await asyncio.create_subprocess_exec(
-                    get_python_executable(), "-m", "pip", "install", dep,
+                    get_python_executable(),
+                    "-m",
+                    "pip",
+                    "install",
+                    "--only-binary=:all:",
+                    dep,
                     stdout=asyncio.subprocess.PIPE,
                     stderr=asyncio.subprocess.PIPE,
                 )
@@ -299,21 +327,58 @@ class PluginManager:
             except Exception as exc:
                 logger.warning("Error installing dependency %s: %s", dep, exc)
 
-    def install_from_zip(self, zip_path: str | Path) -> PluginInfo:
-        """Install a plugin from a zip file."""
+    def install_from_zip(
+        self,
+        zip_path: str | Path,
+        *,
+        allow_untrusted: bool = False,
+    ) -> PluginInfo:
+        """Install a plugin from a zip archive after traversal and trust checks (H-04)."""
         zip_path = Path(zip_path)
         with tempfile.TemporaryDirectory() as tmpdir:
-            tmpdir_path = Path(tmpdir)
+            tmpdir_path = Path(tmpdir).resolve()
             with zipfile.ZipFile(zip_path, "r") as zf:
-                zf.extractall(tmpdir_path)
+                infos = zf.infolist()
+                if len(infos) > _MAX_ZIP_MEMBERS:
+                    raise ValueError(f"Plugin archive exceeds max member count ({_MAX_ZIP_MEMBERS})")
+                total_size = 0
+                for info in infos:
+                    # Reject symlinks (POSIX mode 0o120000)
+                    mode = (info.external_attr >> 16) & 0o170000
+                    if mode == 0o120000:
+                        raise ValueError(f"Symlink entries are not allowed in plugin zip: {info.filename!r}")
+                    member_path = Path(info.filename)
+                    if member_path.is_absolute() or ".." in member_path.parts:
+                        raise ValueError(f"Unsafe path in plugin zip: {info.filename!r}")
+                    dest = (tmpdir_path / member_path).resolve()
+                    if not dest.is_relative_to(tmpdir_path):
+                        raise ValueError(f"Zip entry escapes extraction root: {info.filename!r}")
+                    total_size += info.file_size
+                    if total_size > _MAX_ZIP_UNCOMPRESSED_BYTES:
+                        raise ValueError("Plugin archive exceeds maximum uncompressed size")
+                    if info.is_dir():
+                        dest.mkdir(parents=True, exist_ok=True)
+                    else:
+                        dest.parent.mkdir(parents=True, exist_ok=True)
+                        with zf.open(info, "r") as src, dest.open("wb") as dst:
+                            shutil.copyfileobj(src, dst)
 
-            # Find manifest
             manifest_path = tmpdir_path / "atlas-plugin.yaml"
             if not manifest_path.exists():
                 raise ValueError("No atlas-plugin.yaml found in package")
 
             manifest = PluginManifest.from_yaml(manifest_path)
-            target_dir = self.plugins_dir / manifest.name
+            _validate_plugin_name(manifest.name)
+
+            # Treat third-party plugins as untrusted unless explicitly signed or approved
+            sig_path = tmpdir_path / "atlas-plugin.sig"
+            if not manifest.trusted and not sig_path.exists() and not allow_untrusted:
+                raise PermissionDeniedError(manifest.name, Permission.PLUGIN_MANAGE)
+
+            plugins_root = self.plugins_dir.resolve()
+            target_dir = (plugins_root / manifest.name).resolve()
+            if not target_dir.is_relative_to(plugins_root) or target_dir == plugins_root:
+                raise ValueError(f"Unsafe plugin target path: {target_dir}")
 
             if target_dir.exists():
                 shutil.rmtree(target_dir)

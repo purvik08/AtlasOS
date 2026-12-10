@@ -77,8 +77,8 @@ class HashingEmbedder(EmbeddingProvider):
         return [self.embed_single(text) for text in texts]
 
     def embed_single(self, text: str) -> list[float]:
-        # Simple deterministic hash-based embedding
-        hash_obj = hashlib.md5(text.encode())
+        # Simple deterministic hash-based embedding (L-05: SHA-256)
+        hash_obj = hashlib.sha256(text.encode("utf-8"))
         hash_bytes = hash_obj.digest()
 
         # Expand to desired dimension
@@ -155,12 +155,14 @@ class OpenAIEmbedder(EmbeddingProvider):
         return f"openai/{self._model}"
 
     def _get_client(self):
+        if os.environ.get("ATLAS_OFFLINE", "").strip() == "1":
+            raise RuntimeError("OpenAI embeddings disabled while ATLAS_OFFLINE=1")
         if self._client is None:
             try:
                 from openai import AsyncOpenAI
                 self._client = AsyncOpenAI(api_key=self._api_key)
-            except ImportError:
-                raise RuntimeError("openai package not installed")
+            except ImportError as exc:
+                raise RuntimeError("openai package not installed") from exc
         return self._client
 
     async def embed_async(self, texts: list[str]) -> list[list[float]]:

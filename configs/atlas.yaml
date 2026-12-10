@@ -28,8 +28,10 @@ ai:
   default_provider: "llama_cpp"
 
   # Default routing role when provider_name is not specified.
-  # Options: local | cloud | auto  (auto = prefer local, fallback cloud)
-  default_role: "auto"
+  # Options: local | cloud | auto  (offline-first default: local)
+  default_role: "local"
+  allow_cloud: false
+  allow_rag_in_cloud: false
 
   # Maximum number of messages retained per conversation session.
   max_history_messages: 50

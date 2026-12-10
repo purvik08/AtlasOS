@@ -176,6 +176,9 @@ async def system_shutdown(
 ) -> dict[str, str]:
     """Gracefully shut down Atlas OS (admin only)."""
     import asyncio
+    import logging
+
+    logging.getLogger(__name__).warning("AUDIT system_shutdown user=%s", admin.username)
     asyncio.create_task(app.stop())
     return {"detail": f"Shutdown initiated by {admin.username}"}
 
@@ -186,9 +189,15 @@ async def system_reboot(
 ) -> dict[str, str]:
     """Reboot the system (admin only)."""
     import asyncio
+    import logging
+    import shutil
 
+    logging.getLogger(__name__).warning("AUDIT system_reboot user=%s", admin.username)
     try:
-        await asyncio.create_subprocess_exec("sudo", "reboot")
+        if shutil.which("systemctl"):
+            await asyncio.create_subprocess_exec("systemctl", "reboot")
+        else:
+            await asyncio.create_subprocess_exec("sudo", "-n", "reboot")
     except Exception as exc:
         raise HTTPException(status_code=500, detail=f"Reboot failed: {exc}") from exc
     return {"detail": f"Reboot initiated by {admin.username}"}

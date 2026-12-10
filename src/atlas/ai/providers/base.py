@@ -316,3 +316,7 @@ class AIProvider(ABC):
 
     def __repr__(self) -> str:
         return f"{type(self).__name__}(name={self.name!r}, role={self.role.value!r})"
+
+
+# Backward-compatible alias expected by native cloud providers (anthropic, bedrock, etc.)
+ChatMessage = Message

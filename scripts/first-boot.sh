@@ -1,9 +1,9 @@
 #!/bin/bash
 # first-boot.sh
-# Runs ONCE after a fresh flash via atlas-firstboot.service.
+# Runs ONCE after a fresh flash via atlas-firstboot.service (installed root-owned in /usr/lib/atlas/).
 # Disables itself after completing so it never runs again.
 
-LOG=/home/atlas/AtlasOS/logs/first-boot.log
+LOG=/var/log/atlas-first-boot.log
 exec >> "$LOG" 2>&1
 set -e
 
@@ -11,7 +11,7 @@ echo "========================================"
 echo "  Atlas OS First Boot — $(date)"
 echo "========================================"
 
-# 1. Expand root filesystem to fill the full SD card / SSD
+# 1. Expand root filesystem
 raspi-config --expand-rootfs 2>/dev/null || \
     echo "WARNING: raspi-config expand-rootfs failed (non-fatal)."
 
@@ -23,16 +23,23 @@ rm -f /etc/ssh/ssh_host_*
 ssh-keygen -A
 echo "SSH host keys regenerated."
 
-# 4. Ensure directory structure is present
+# 4. Ensure directory structure is present with private data dir
 mkdir -p /home/atlas/AtlasOS/{models,logs,data,plugins}
+chmod 700 /home/atlas/AtlasOS/data
 chown -R atlas:atlas /home/atlas/AtlasOS
 
-# 5. Write a unique device ID
+# 5. Generate unique per-device initial password (never logged)
+ONE_TIME_PW=$(python3 -c "import secrets; print(secrets.token_urlsafe(12))")
+echo "atlas:${ONE_TIME_PW}" | chpasswd
+chage -d 0 atlas
+printf '\n=== Atlas OS First Boot ===\nUser: atlas\nInitial one-time password: %s\n(Change required at first login; SSH uses key-only auth)\n===========================\n' "$ONE_TIME_PW" > /dev/tty1 2>/dev/null || true
+unset ONE_TIME_PW
+
+# 6. Write a unique device ID
 python3 -c \
   "import uuid; open('/home/atlas/AtlasOS/.device-id','w').write(str(uuid.uuid4()))"
-echo "Device ID: $(cat /home/atlas/AtlasOS/.device-id)"
 
-# 6. Self-disable — will not run again after this reboot
+# 7. Self-disable — will not run again after this reboot
 systemctl disable atlas-firstboot.service
 echo "atlas-firstboot.service disabled."
 

@@ -24,6 +24,7 @@ from __future__ import annotations
 import asyncio
 import datetime
 import logging
+import os
 import random
 from typing import Any
 
@@ -234,9 +235,17 @@ class ChatModel(QAbstractListModel):
 
         if self._ai_manager is not None and self._session_id:
             self._dispatch_inference(text)
-        else:
-            # No AI manager available — fall back to mock replies.
+        elif os.environ.get("ATLAS_KIOSK_DEMO", "").strip() == "1":
+            # Demo mode explicitly opted in via ATLAS_KIOSK_DEMO=1
             self._reply_timer.start(random.randint(700, 1600))
+        else:
+            # Truthful offline/unloaded state (M-05)
+            self._append(
+                "assistant",
+                "No local model loaded — open Models to load a GGUF model "
+                "(or set ATLAS_KIOSK_DEMO=1 for demo replies).",
+            )
+            self.assistantFinishedTyping.emit()
 
     # ------------------------------------------------------------------
     # Real inference path (QThread worker)

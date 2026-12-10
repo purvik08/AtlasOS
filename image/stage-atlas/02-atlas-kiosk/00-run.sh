@@ -27,8 +27,14 @@ systemctl disable apt-daily-upgrade.service 2>/dev/null || true
 systemctl disable man-db.timer 2>/dev/null || true
 
 # ----------------------------------------------------------------
-# Enable SSH so models can be transferred after flashing
+# Enable SSH with password authentication disabled (key-only)
 # ----------------------------------------------------------------
+mkdir -p /etc/ssh/sshd_config.d
+cat > /etc/ssh/sshd_config.d/99-atlas-hardening.conf << 'SSHCONF'
+PasswordAuthentication no
+KbdInteractiveAuthentication no
+PermitRootLogin no
+SSHCONF
 systemctl enable ssh 2>/dev/null || true
 
 echo "==> Auto-login and service config complete."

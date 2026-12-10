@@ -16,7 +16,8 @@ except ImportError:
 
 # Import types for type checking to avoid circular imports
 if TYPE_CHECKING:
-    from .__init__ import NetworkInterface, WifiNetwork
+    from atlas.network.models import NetworkDevice, WifiNetwork
+    NetworkInterface = NetworkDevice
 
 # Import from our own network module (for functions)
 from atlas.network.access_point import AccessPointManager

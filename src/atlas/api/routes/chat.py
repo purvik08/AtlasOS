@@ -83,9 +83,9 @@ chat_router = APIRouter(prefix="/chat", tags=["chat"])
 @chat_router.post("/completions", response_model=ChatResponse)
 async def chat_completion(
     request: ChatRequest,
+    api_key: Any = Depends(require_auth),
     app: AtlasApplication = Depends(get_app),
     os_ai: Any = Depends(get_os_ai),
-    api_key: str = Depends(require_auth),
 ) -> ChatResponse:
     """Standard chat completion routed through OS AI layer."""
     last_msg = request.messages[-1]
@@ -126,9 +126,9 @@ async def chat_completion(
 @chat_router.post("/completions/stream")
 async def chat_completion_stream(
     request: ChatRequest,
+    api_key: Any = Depends(require_auth),
     app: AtlasApplication = Depends(get_app),
     os_ai: Any = Depends(get_os_ai),
-    api_key: str = Depends(require_auth),
 ) -> StreamingResponse:
     """Streaming chat completion routed through OS AI layer."""
     last_msg = request.messages[-1]

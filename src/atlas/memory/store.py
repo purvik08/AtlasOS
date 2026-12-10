@@ -165,3 +165,111 @@ class MemoryStore:
         except Exception as exc:
             logger.warning("MemoryStore: failed to load from disk: %s", exc)
             self._entries = []
+
+
+class LanceDBStore:
+    """Offline-first conversation, message, and document store.
+
+    Provides the async interface expected by :class:`~atlas.memory.conversation.ConversationManager`,
+    :class:`~atlas.memory.rag.RAGPipeline`, and :class:`~atlas.memory.search.SemanticSearch`
+    without requiring an external database daemon.
+    """
+
+    def __init__(self, db_path: str | Path = "./data/memory_lancedb") -> None:
+        self._db_path = Path(db_path)
+        self._conversations: dict[str, dict[str, Any]] = {}
+        self._messages: dict[str, dict[str, Any]] = {}
+        self._documents: dict[str, dict[str, Any]] = {}
+
+    async def create_conversation(self, conversation: Any) -> bool:
+        data = conversation.to_dict() if hasattr(conversation, "to_dict") else dict(conversation)
+        self._conversations[data["id"]] = data
+        return True
+
+    async def get_conversation(self, conversation_id: str) -> dict[str, Any] | None:
+        return self._conversations.get(conversation_id)
+
+    async def list_conversations(self, limit: int = 100, offset: int = 0) -> list[dict[str, Any]]:
+        convs = list(self._conversations.values())
+        convs.sort(key=lambda c: c.get("updated_at", ""), reverse=True)
+        return convs[offset : offset + limit]
+
+    async def update_conversation(self, conversation: Any) -> bool:
+        data = conversation.to_dict() if hasattr(conversation, "to_dict") else dict(conversation)
+        if data["id"] not in self._conversations:
+            return False
+        self._conversations[data["id"]] = data
+        return True
+
+    async def delete_conversation(self, conversation_id: str) -> bool:
+        if conversation_id not in self._conversations:
+            return False
+        del self._conversations[conversation_id]
+        to_del = [mid for mid, m in self._messages.items() if m.get("conversation_id") == conversation_id]
+        for mid in to_del:
+            del self._messages[mid]
+        return True
+
+    async def add_message(self, message: Any) -> bool:
+        data = message.to_dict() if hasattr(message, "to_dict") else dict(message)
+        self._messages[data["id"]] = data
+        return True
+
+    async def get_messages(
+        self, conversation_id: str, limit: int = 100, offset: int = 0
+    ) -> list[dict[str, Any]]:
+        msgs = [m for m in self._messages.values() if m.get("conversation_id") == conversation_id]
+        msgs.sort(key=lambda m: m.get("timestamp", ""))
+        return msgs[offset : offset + limit]
+
+    async def add_document(self, document: Any) -> bool:
+        data = document.to_dict() if hasattr(document, "to_dict") else dict(document)
+        self._documents[data["id"]] = data
+        return True
+
+    async def search_messages(
+        self,
+        query_embedding: list[float],
+        conversation_id: str | None = None,
+        limit: int = 10,
+        min_score: float = 0.0,
+    ) -> list[dict[str, Any]]:
+        results: list[tuple[float, dict[str, Any]]] = []
+        for msg in self._messages.values():
+            if conversation_id and msg.get("conversation_id") != conversation_id:
+                continue
+            emb = msg.get("embedding")
+            if not emb or len(emb) != len(query_embedding):
+                continue
+            score = _cosine_similarity(query_embedding, emb)
+            if score >= min_score:
+                item = dict(msg)
+                item["_distance"] = 1.0 - score
+                results.append((score, item))
+        results.sort(key=lambda x: x[0], reverse=True)
+        return [item for _, item in results[:limit]]
+
+    async def search_documents(
+        self,
+        query_embedding: list[float],
+        limit: int = 10,
+        min_score: float = 0.0,
+        filter_metadata: dict[str, Any] | None = None,
+    ) -> list[dict[str, Any]]:
+        results: list[tuple[float, dict[str, Any]]] = []
+        for doc in self._documents.values():
+            if filter_metadata:
+                meta = doc.get("metadata", {})
+                if not all(meta.get(k) == v for k, v in filter_metadata.items()):
+                    continue
+            emb = doc.get("embedding")
+            if not emb or len(emb) != len(query_embedding):
+                continue
+            score = _cosine_similarity(query_embedding, emb)
+            if score >= min_score:
+                item = dict(doc)
+                item["_distance"] = 1.0 - score
+                results.append((score, item))
+        results.sort(key=lambda x: x[0], reverse=True)
+        return [item for _, item in results[:limit]]
+

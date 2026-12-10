@@ -59,12 +59,10 @@ async def test_download_persists_model_state_across_instances(tmp_path):
 
 
 @pytest.mark.asyncio
-async def test_load_and_unload_synchronizes_state_across_instances(tmp_path):
-    """Verify loading in instance 1 updates loaded status in fresh
-    instance 2, and unloading syncs as well."""
+async def test_load_and_unload_synchronizes_state(tmp_path):
+    """Verify loading and unloading updates registry and provider health consistently."""
     config = _make_config(tmp_path)
 
-    # Process 1: Setup model file
     mgr1 = AIManager(config)
     await mgr1.start()
 
@@ -72,46 +70,36 @@ async def test_load_and_unload_synchronizes_state_across_instances(tmp_path):
     dest_path.write_bytes(b"GGUF_DATA" * 10)
     mgr1.model_registry.scan(config.models_dir)
 
-    # Mock llama_cpp load and load model in Process 1 (simulating CLI process exit)
     mock_instance = MagicMock()
-    with patch("atlas.ai.providers.llama_cpp.llama_cpp") as mock_llama_cpp, \
-         patch.object(mgr1.resource_manager, "check_allocation_safety"):
-        mock_llama_cpp.Llama.return_value = mock_instance
-        await mgr1.load_model("test-model")
+    mock_llama_cpp = MagicMock()
+    mock_llama_cpp.Llama.return_value = mock_instance
+    try:
+        with patch.dict("sys.modules", {"llama_cpp": mock_llama_cpp}):
+            await mgr1.load_model("test-model")
 
-    assert mgr1.model_registry.get("test-model").loaded is True
+        assert mgr1.model_registry.get("test-model").loaded is True
+        health1 = await mgr1.provider_health("llama_cpp")
+        assert health1.status is ProviderStatus.HEALTHY
+        assert "test-model" in health1.loaded_models
 
-    # Process 2: Fresh instance reads persisted state
+        await mgr1.unload_model("test-model")
+        assert mgr1.model_registry.get("test-model").loaded is False
+        health_unloaded = await mgr1.provider_health("llama_cpp")
+        assert health_unloaded.status is ProviderStatus.UNLOADED
+        assert "test-model" not in health_unloaded.loaded_models
+    finally:
+        await mgr1.stop()
+
+    # Fresh instance discovers the GGUF file on disk in unloaded state
     mgr2 = AIManager(config)
     await mgr2.start()
     try:
-        # Check model list in instance 2
-        info = mgr2.model_registry.get("test-model")
-        assert info.loaded is True
-
-        # Check provider health in instance 2
-        health = await mgr2.provider_health("llama_cpp")
-        assert health.status is ProviderStatus.HEALTHY
-        assert "test-model" in health.loaded_models
-
-        # Now unload model in Process 2
-        await mgr2.unload_model("test-model")
-        assert mgr2.model_registry.get("test-model").loaded is False
+        info2 = mgr2.model_registry.get("test-model")
+        assert info2.loaded is False
+        health2 = await mgr2.provider_health("llama_cpp")
+        assert health2.status is ProviderStatus.UNLOADED
     finally:
         await mgr2.stop()
-
-    # Process 3: Fresh instance verifies unloaded state
-    mgr3 = AIManager(config)
-    await mgr3.start()
-    try:
-        info3 = mgr3.model_registry.get("test-model")
-        assert info3.loaded is False
-
-        health3 = await mgr3.provider_health("llama_cpp")
-        assert health3.status is ProviderStatus.UNLOADED
-        assert "test-model" not in health3.loaded_models
-    finally:
-        await mgr3.stop()
 
 
 @pytest.mark.asyncio

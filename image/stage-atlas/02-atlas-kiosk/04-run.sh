@@ -1,38 +1,56 @@
 #!/bin/bash -e
-# Step 02-E: Install systemd service units.
+# Step 02-E: Install hardened systemd service units.
 
-on_chroot << CHROOT
+on_chroot << 'CHROOT'
 set -e
 
-# ----------------------------------------------------------------
-# atlas-firstboot.service — runs first-boot.sh once after flashing
-# ----------------------------------------------------------------
 cat > /etc/systemd/system/atlas-firstboot.service << 'UNIT'
 [Unit]
 Description=Atlas OS First Boot Setup
 After=network.target
-ConditionPathExists=/home/atlas/AtlasOS/scripts/first-boot.sh
+ConditionPathExists=/usr/lib/atlas/first-boot.sh
 
 [Service]
 Type=oneshot
 User=root
-ExecStart=/home/atlas/AtlasOS/scripts/first-boot.sh
+ExecStart=/usr/lib/atlas/first-boot.sh
 RemainAfterExit=yes
+NoNewPrivileges=yes
+PrivateTmp=yes
 
 [Install]
 WantedBy=multi-user.target
 UNIT
 
-# ----------------------------------------------------------------
-# atlas-kiosk.service — restarts the kiosk if it crashes outside X
-# This is a fallback; primary launch is via .bash_profile + startx.
-# When the graphical target is available this ensures the kiosk
-# comes back up after a crash that also kills X.
-# ----------------------------------------------------------------
+cat > /etc/systemd/system/atlas-api.service << 'UNIT'
+[Unit]
+Description=Atlas OS REST/WebSocket API
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=atlas
+WorkingDirectory=/home/atlas/AtlasOS
+Environment=ATLAS_CONFIG_PATH=/home/atlas/AtlasOS/configs/atlas.yaml
+ExecStart=/home/atlas/AtlasOS/.venv/bin/python -m atlas.api.server
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ReadWritePaths=/home/atlas/AtlasOS/data /home/atlas/AtlasOS/models /home/atlas/AtlasOS/logs /home/atlas/AtlasOS/plugins
+StandardOutput=append:/home/atlas/AtlasOS/logs/api.log
+StandardError=append:/home/atlas/AtlasOS/logs/api.log
+
+[Install]
+WantedBy=multi-user.target
+UNIT
+
 cat > /etc/systemd/system/atlas-kiosk.service << 'UNIT'
 [Unit]
 Description=Atlas OS Kiosk UI
-After=graphical.target network.target
+After=graphical.target atlas-api.service
 Wants=graphical.target
 PartOf=graphical.target
 
@@ -44,10 +62,13 @@ Environment=XAUTHORITY=/home/atlas/.Xauthority
 Environment=ATLAS_KIOSK_FULLSCREEN=1
 Environment=ATLAS_MODELS_DIR=/home/atlas/AtlasOS/models
 WorkingDirectory=/home/atlas/AtlasOS
-ExecStartPre=/bin/sleep 3
 ExecStart=/home/atlas/AtlasOS/.venv/bin/python -m atlas.ui.kiosk.main
 Restart=on-failure
 RestartSec=5
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ReadWritePaths=/home/atlas/AtlasOS/data /home/atlas/AtlasOS/models /home/atlas/AtlasOS/logs
 StandardOutput=append:/home/atlas/AtlasOS/logs/kiosk.log
 StandardError=append:/home/atlas/AtlasOS/logs/kiosk.log
 
@@ -55,11 +76,9 @@ StandardError=append:/home/atlas/AtlasOS/logs/kiosk.log
 WantedBy=graphical.target
 UNIT
 
-# ----------------------------------------------------------------
-# Enable both services
-# ----------------------------------------------------------------
 systemctl enable atlas-firstboot.service
+systemctl enable atlas-api.service
 systemctl enable atlas-kiosk.service
 
-echo "==> Systemd service units installed and enabled."
+echo "==> Hardened systemd service units installed and enabled."
 CHROOT

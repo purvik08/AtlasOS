@@ -6,10 +6,10 @@ import logging
 from pathlib import Path
 from typing import Any
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel
 
-from atlas.api.auth import require_auth
+from atlas.api.auth import require_admin_access, require_auth
 from atlas.memory import MemoryService
 from atlas.runtime.application import AtlasApplication
 
@@ -132,8 +132,8 @@ async def remember_memory(
 @router.delete("/{memory_id}")
 async def delete_memory(
     memory_id: str,
+    api_key: Any = Depends(require_admin_access),
     app: AtlasApplication = Depends(get_app),
-    api_key: Any = Depends(require_auth),
 ) -> dict[str, Any]:
     """Delete a memory entry by ID."""
     svc = get_memory_service(app)

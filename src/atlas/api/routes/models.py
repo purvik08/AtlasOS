@@ -9,7 +9,7 @@ from typing import Any
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import BaseModel
 
-from atlas.api.auth import require_auth
+from atlas.api.auth import require_admin_access, require_auth
 from atlas.runtime.application import AtlasApplication
 
 logger = logging.getLogger(__name__)
@@ -122,8 +122,8 @@ async def get_model(
 async def load_model(
     model_id: str,
     request: LoadModelRequest,
+    api_key: Any = Depends(require_admin_access),
     app: AtlasApplication = Depends(get_app),
-    api_key: Any = Depends(require_auth),
 ) -> LoadModelResponse:
     """Load a model into memory."""
     manager = app.container.resolve("ai_manager")
@@ -140,8 +140,8 @@ async def load_model(
 async def unload_model(
     model_id: str,
     request: LoadModelRequest,
+    api_key: Any = Depends(require_admin_access),
     app: AtlasApplication = Depends(get_app),
-    api_key: Any = Depends(require_auth),
 ) -> LoadModelResponse:
     """Unload a model from memory."""
     manager = app.container.resolve("ai_manager")
@@ -157,8 +157,8 @@ async def unload_model(
 @router.post("/models/download", response_model=DownloadModelResponse)
 async def download_model(
     request: DownloadModelRequest,
+    api_key: Any = Depends(require_admin_access),
     app: AtlasApplication = Depends(get_app),
-    api_key: Any = Depends(require_auth),
 ) -> DownloadModelResponse:
     """Download a model from Hugging Face or direct URL into models_dir."""
     manager = app.container.resolve("ai_manager")
@@ -203,8 +203,8 @@ async def download_model(
 async def delete_model(
     model_id: str,
     delete_file: bool = Query(False, description="Also delete GGUF file from disk if local"),
+    api_key: Any = Depends(require_admin_access),
     app: AtlasApplication = Depends(get_app),
-    api_key: Any = Depends(require_auth),
 ) -> dict[str, Any]:
     """Remove a model from registry and optionally delete the file from disk."""
     manager = app.container.resolve("ai_manager")
@@ -238,8 +238,8 @@ async def delete_model(
 
 @router.post("/models/scan")
 async def scan_models(
+    api_key: Any = Depends(require_admin_access),
     app: AtlasApplication = Depends(get_app),
-    api_key: Any = Depends(require_auth),
 ) -> dict[str, Any]:
     """Rescan the models directory and refresh ModelRegistry."""
     manager = app.container.resolve("ai_manager")

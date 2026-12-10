@@ -42,6 +42,10 @@ apt-get install -y --no-install-recommends \
     plymouth \
     plymouth-themes
 
+# initramfs-tools — required by export-image/05-finalise (update-initramfs)
+apt-get install -y --no-install-recommends \
+    initramfs-tools
+
 # PySide6 from apt (no usable ARM pip wheel exists for Pi OS Bookworm)
 apt-get install -y --no-install-recommends \
     python3-pyside6.qtcore \

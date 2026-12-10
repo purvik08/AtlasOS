@@ -8,7 +8,7 @@ from typing import Any
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import BaseModel
 
-from atlas.api.auth import require_auth
+from atlas.api.auth import require_admin_access, require_auth
 from atlas.network import NetworkService
 from atlas.runtime.application import AtlasApplication
 
@@ -96,7 +96,7 @@ async def scan_wifi(
             }
             for n in networks
         ]
-    except Exception as exc:
+    except Exception:
         # Fallback to platform-specific CLI scan tool
         from atlas.cli.network import scan_wifi_networks
         cli_nets = await scan_wifi_networks(iface)
@@ -116,8 +116,8 @@ async def scan_wifi(
 @router.post("/wifi/connect")
 async def connect_wifi(
     request: WifiConnectRequest,
+    api_key: Any = Depends(require_admin_access),
     app: AtlasApplication = Depends(get_app),
-    api_key: Any = Depends(require_auth),
 ) -> dict[str, Any]:
     """Connect to a Wi-Fi network."""
     svc = NetworkService()
@@ -135,8 +135,8 @@ async def connect_wifi(
 @router.post("/wifi/disconnect")
 async def disconnect_wifi(
     iface: str | None = Query(None),
+    api_key: Any = Depends(require_admin_access),
     app: AtlasApplication = Depends(get_app),
-    api_key: Any = Depends(require_auth),
 ) -> dict[str, Any]:
     """Disconnect active Wi-Fi connection."""
     svc = NetworkService()

@@ -13,14 +13,11 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class AIConfig(BaseModel):
-    """Configuration for the Phase 5 AI Engine (``atlas.ai``).
+    """Configuration for the AI Engine (``atlas.ai``).
 
     All fields can be overridden in ``configs/atlas.yaml`` under the ``ai:``
     key, or via environment variables with the ``ATLAS_AI__`` prefix (using
-    the double-underscore nested delimiter), e.g.::
-
-        ATLAS_AI__GEMINI_API_KEY=sk-...
-        ATLAS_AI__DEFAULT_ROLE=cloud
+    the double-underscore nested delimiter).
     """
 
     default_provider: str = Field(
@@ -28,16 +25,22 @@ class AIConfig(BaseModel):
         description="Name of the provider used when no explicit provider is requested.",
     )
     default_role: str = Field(
-        default="auto",
-        description="Default routing role: 'local', 'cloud', or 'auto'.",
+        default="local",
+        description="Default routing role: 'local', 'cloud', or 'auto' (offline-first default: 'local').",
+    )
+    allow_cloud: bool = Field(
+        default=False,
+        description="Explicit opt-in required before routing or falling back to cloud providers.",
+    )
+    allow_rag_in_cloud: bool = Field(
+        default=False,
+        description="Explicit opt-in required before sending local RAG/memory context to cloud providers.",
     )
     max_history_messages: int = Field(
         default=50,
         gt=0,
         description="Maximum number of messages retained per conversation session.",
     )
-    # Cloud provider API keys.  Left empty by default so the stubs remain
-    # functional without any credentials configured.
     gemini_api_key: str = Field(
         default="", description="Google Gemini API key (ATLAS_AI__GEMINI_API_KEY)."
     )
@@ -52,13 +55,78 @@ class AIConfig(BaseModel):
     )
 
 
-class AtlasConfig(BaseSettings):
-    """Runtime-wide configuration for Atlas OS.
+class APIConfig(BaseModel):
+    """Configuration for the FastAPI REST/WebSocket server."""
 
-    Only the settings needed by the Runtime Core module are defined here.
-    Later modules (AI, voice, network, ...) will extend this with their own
-    nested settings sections.
-    """
+    host: str = Field(default="127.0.0.1", description="Bind address (use 0.0.0.0 only with TLS + auth).")
+    port: int = Field(default=8000, ge=1, le=65535, description="HTTP/HTTPS listening port.")
+    tls_enabled: bool = Field(default=False, description="Enable TLS (required for LAN terminal access).")
+    tls_certfile: str = Field(default="", description="Path to TLS certificate PEM file.")
+    tls_keyfile: str = Field(default="", description="Path to TLS private key PEM file.")
+    cors_origins: list[str] = Field(
+        default_factory=lambda: ["http://localhost:8000", "http://127.0.0.1:8000"],
+        description="Explicit CORS origin allow-list.",
+    )
+    allow_localhost_bypass: bool = Field(
+        default=False,
+        description="Optional peer-address localhost auth bypass (strictly disabled by default).",
+    )
+    max_body_bytes: int = Field(
+        default=1_048_576,
+        gt=0,
+        description="Maximum request body size in bytes for standard JSON routes.",
+    )
+    pairing_token_days: int = Field(
+        default=30,
+        ge=1,
+        le=365,
+        description="Default lifetime in days for kiosk-paired device tokens.",
+    )
+    pairing_max_days: int = Field(
+        default=90,
+        ge=1,
+        le=365,
+        description="Hard maximum lifetime in days for renewed paired tokens.",
+    )
+
+
+class TerminalConfig(BaseModel):
+    """Configuration for the embedded terminal WebSocket."""
+
+    enabled: bool = Field(
+        default=True,
+        description="Enable or disable the /v1/terminal/ws WebSocket endpoint.",
+    )
+    allow_lan: bool = Field(
+        default=True,
+        description="Allow LAN clients to open authenticated admin terminal sessions.",
+    )
+    require_tls_for_lan: bool = Field(
+        default=True,
+        description="Require wss:// (TLS) for non-localhost terminal WebSocket connections.",
+    )
+    require_reauth_for_lan: bool = Field(
+        default=True,
+        description="Require admin password re-entry when issuing a LAN terminal ticket.",
+    )
+    idle_timeout_seconds: int = Field(
+        default=300,
+        gt=0,
+        description="Close idle terminal sessions after this many seconds.",
+    )
+    max_session_seconds: int = Field(
+        default=3600,
+        gt=0,
+        description="Maximum terminal session lifetime in seconds.",
+    )
+    allowed_origins: list[str] = Field(
+        default_factory=list,
+        description="Additional allowed Origin headers for terminal WebSocket connections.",
+    )
+
+
+class AtlasConfig(BaseSettings):
+    """Runtime-wide configuration for Atlas OS."""
 
     model_config = SettingsConfigDict(
         env_prefix="ATLAS_",
@@ -102,9 +170,15 @@ class AtlasConfig(BaseSettings):
         description="Max time to wait for background tasks to cancel during shutdown.",
     )
 
-    # -- AI Engine -------------------------------------------------------
-
     ai: AIConfig = Field(
         default_factory=AIConfig,
         description="Configuration for the AI Engine (atlas.ai).",
+    )
+    api: APIConfig = Field(
+        default_factory=APIConfig,
+        description="Configuration for the REST/WebSocket API server.",
+    )
+    terminal: TerminalConfig = Field(
+        default_factory=TerminalConfig,
+        description="Configuration for the interactive terminal WebSocket.",
     )

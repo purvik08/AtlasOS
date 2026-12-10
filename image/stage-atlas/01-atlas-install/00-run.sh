@@ -9,16 +9,18 @@ on_chroot << CHROOT
 set -e
 
 # ----------------------------------------------------------------
-# 1. Create atlas user
+# 1. Create atlas user (locked until first-boot generates per-device password)
 # ----------------------------------------------------------------
 if ! id -u atlas &>/dev/null; then
     useradd -m -s /bin/bash atlas
 fi
-echo "atlas:atlas123" | chpasswd
-usermod -aG sudo,video,audio,input,render atlas
+passwd -l atlas
+usermod -aG video,audio,input,render atlas
 
-# Allow atlas to run sudo without a password (kiosk device)
-echo "atlas ALL=(ALL) NOPASSWD:ALL" > /etc/sudoers.d/atlas
+# Minimal least-privilege sudoers (reboot/poweroff/nmcli only — never NOPASSWD:ALL)
+cat > /etc/sudoers.d/atlas << 'SUDOERS'
+atlas ALL=(root) NOPASSWD: /bin/systemctl reboot, /bin/systemctl poweroff, /usr/bin/nmcli
+SUDOERS
 chmod 440 /etc/sudoers.d/atlas
 
 # ----------------------------------------------------------------

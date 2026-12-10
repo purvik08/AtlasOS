@@ -94,7 +94,7 @@ Item {
                         spacing: 8
                         Text { text: "2. Model Library"; color: Theme.textPrimary; font.bold: true; font.pixelSize: 15 }
                         DetailRow { label: "Models"; value: root.modelCount() + " discovered" }
-                        DetailRow { label: "Directory"; value: apiService && apiService.systemInfo.config ? apiService.systemInfo.config.models_dir : "./models" }
+                        DetailRow { label: "Directory"; value: apiService && apiService.systemInfo && apiService.systemInfo.config && apiService.systemInfo.config.models_dir ? apiService.systemInfo.config.models_dir : "./models" }
                         RowLayout {
                             AtlasButton { text: "Scan Models"; variant: "primary"; onClicked: if (llmModel) llmModel.rescanModels() }
                             AtlasButton { text: "Open Models"; variant: "secondary"; onClicked: root.openPanel(3) }
@@ -109,8 +109,8 @@ Item {
                         anchors.fill: parent
                         spacing: 8
                         Text { text: "3. Network"; color: Theme.textPrimary; font.bold: true; font.pixelSize: 15 }
-                        DetailRow { label: "Primary"; value: apiService && apiService.networkStatus.primary_device ? apiService.networkStatus.primary_device : "Detecting" }
-                        DetailRow { label: "Connectivity"; value: apiService && apiService.networkStatus.connectivity ? apiService.networkStatus.connectivity : "Unknown" }
+                        DetailRow { label: "Primary"; value: apiService && apiService.networkStatus && apiService.networkStatus.primary_device ? apiService.networkStatus.primary_device : "Detecting" }
+                        DetailRow { label: "Connectivity"; value: apiService && apiService.networkStatus && apiService.networkStatus.connectivity ? apiService.networkStatus.connectivity : "Unknown" }
                         RowLayout {
                             AtlasButton { text: "Scan Wi-Fi"; variant: "primary"; onClicked: if (wifiModel) wifiModel.scan() }
                             AtlasButton { text: "Open Network"; variant: "secondary"; onClicked: root.openPanel(5) }

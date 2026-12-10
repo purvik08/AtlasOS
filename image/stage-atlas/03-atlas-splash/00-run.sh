@@ -1,13 +1,17 @@
 #!/bin/bash -e
 # Step 03: Install Atlas OS Plymouth boot splash theme.
 
+# SUBSTAGE_DIR resolves to this script's own directory (03-atlas-splash/)
+# regardless of pi-gen's internal SCRIPT_DIR (which points to pi-gen/scripts/).
+SUBSTAGE_DIR="$(dirname "${BASH_SOURCE[0]}")"
+
 # Copy theme files into the chroot
 install -d "${ROOTFS_DIR}/usr/share/plymouth/themes/atlas-splash"
 install -m 644 \
-    "${STAGE_DIR}/files/atlas-splash/atlas-splash.script" \
+    "${SUBSTAGE_DIR}/files/atlas-splash/atlas-splash.script" \
     "${ROOTFS_DIR}/usr/share/plymouth/themes/atlas-splash/"
 install -m 644 \
-    "${STAGE_DIR}/files/atlas-splash/atlas-splash.plymouth" \
+    "${SUBSTAGE_DIR}/files/atlas-splash/atlas-splash.plymouth" \
     "${ROOTFS_DIR}/usr/share/plymouth/themes/atlas-splash/"
 
 on_chroot << CHROOT

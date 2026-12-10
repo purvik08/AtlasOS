@@ -1,6 +1,13 @@
-"""Atlas OS memory module.
+"""Atlas OS memory module."""
 
-Not yet implemented. Reserved by the Atlas OS project structure; this
-package will be filled in by a later module per the build roadmap (see
-docs/architecture and the top-level README).
-"""
+from atlas.memory.service import MemoryService, default_memory_persist_path
+from atlas.memory.store import LanceDBStore, MemoryEntry, MemoryResult, MemoryStore
+
+__all__ = [
+    "LanceDBStore",
+    "MemoryEntry",
+    "MemoryResult",
+    "MemoryService",
+    "MemoryStore",
+    "default_memory_persist_path",
+]

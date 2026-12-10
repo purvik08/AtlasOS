@@ -92,6 +92,28 @@ def runtime_info(ctx):
 
 
 @click.command()
-def update():
-    """Update Atlas OS to the latest version (placeholder)."""
-    console.print("[yellow]Update command not yet implemented.[/]")
+@click.option("--check", is_flag=True, help="Check for available signed releases only.")
+def update(check: bool):
+    """Check for Atlas OS updates (opt-in; requires ATLAS_OFFLINE != 1)."""
+    import asyncio
+    from atlas import __version__
+    from atlas.update.core import UpdateManager
+
+    mgr = UpdateManager(current_version=__version__)
+    try:
+        release = asyncio.run(mgr.check_for_updates())
+    except RuntimeError as exc:
+        console.print(f"[yellow]{exc}[/]")
+        return
+
+    if release is None:
+        console.print(f"[green]Atlas OS {__version__} is up to date (or no releases found).[/]")
+        return
+
+    console.print(f"[cyan]New release available:[/] {release.version} ({release.html_url})")
+    if check:
+        return
+    console.print(
+        "[dim]Automatic binary replacement requires a configured ATLAS_UPDATE_PUBLIC_KEY "
+        "and explicit signature verification.[/]"
+    )

@@ -4,8 +4,8 @@
 
 **A modular, offline-first AI edge operating system for the Raspberry Pi 5.**
 
-[![Python](https://img.shields.io/badge/Python-3.12%2B-blue?logo=python)](https://python.org)
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+[![Python](https://img.shields.io/badge/Python-3.11%2B-blue?logo=python)](https://python.org)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](pyproject.toml)
 [![FastAPI](https://img.shields.io/badge/FastAPI-0.115%2B-green?logo=fastapi)](https://fastapi.tiangolo.com)
 [![PySide6](https://img.shields.io/badge/PySide6-Qt%2FQML-41CD52?logo=qt)](https://doc.qt.io/qtforpython/)
 
@@ -27,23 +27,23 @@ This is not a demo. It is designed and built the way a production embedded syste
 | **Config** | ✅ Done | Pydantic settings schema + YAML / env-var loader with full precedence chain |
 | **Logging** | ✅ Done | Structured logging setup (JSON + human-readable modes) |
 | **AI Engine** | ✅ Done | Multi-provider LLM router, session management, conversation history, model downloader, model selector |
-| **AI Providers** | ✅ Done | 35+ cloud & local providers (see full list below) |
+| **AI Providers** | ✅ Done | 31 cloud & local providers (see full list below) |
 | **AI Tools** | ✅ Done | Agentic tool layer: system, model, network, plugin, voice, RAG, runtime tools |
-| **CLI** | ✅ Done | Full `atlas` CLI — runtime, models, AI chat, network, voice, plugins, config, kiosk, desktop |
-| **API** | ✅ Done | FastAPI REST + WebSocket: auth, chat, models, memory, network, plugins, providers, RAG, sessions, terminal, voice |
-| **Auth** | ✅ Done | JWT authentication, middleware, user model management |
+| **CLI** | ✅ Done | `atlas` CLI — runtime, models, AI chat, memory, RAG, apikey, kiosk, network, plugins |
+| **API** | ✅ Done | FastAPI REST + WebSocket mounted under `/v1` via `create_api_app` with fail-closed auth, RBAC, and security headers |
+| **Auth** | ✅ Done | JWT authentication, rate limiting, token versioning, kiosk PIN pairing, RBAC |
 | **Kiosk UI** | ✅ Done | Fullscreen Qt/QML touch interface — 7 screens (Home, Chat, Memory, Models, Network, System, Voice) |
-| **Desktop UI** | ✅ Done | Qt/QML Material dashboard — 11 panels (Chat, Config, Logs, Memory, Models, Network, Plugins, Providers, Runtime, System, Voice) |
-| **Core App** | ✅ Done | `atlas.core.app` — top-level composition root wiring all services |
-| **Memory** | ✅ Done | Conversation history, semantic embeddings, models, RAG store, vector search |
-| **RAG** | ✅ Done | Retrieval-augmented generation service with document store |
-| **Network** | ✅ Done | WiFi client/AP mode, mDNS, monitor, NetworkManager backend, WPA supplicant |
-| **Plugins** | ✅ Done | Plugin core: registry, base classes, permissions system |
-| **Secrets** | ✅ Done | Secure API key storage (keyring + encrypted file fallback) |
-| **Voice** | ✅ Done | Wake word (openwakeword), STT (faster-whisper), TTS (piper-tts), audio backend |
-| **Update** | ✅ Done | OTA update mechanism |
-| **Image Builder** | ✅ Done | pi-gen pipeline that produces a flashable `AtlasOS.img.xz` for Raspberry Pi 5 |
-| **Systemd** | ✅ Done | `atlas-kiosk.service` + `atlas-firstboot.service` for auto-start on boot |
+| **Desktop / Dashboard UI** | ✅ Done | Qt/QML Material dashboard (`ui/dashboard/` & `ui/desktop/`) |
+| **Core App** | ✅ Done | `atlas.core.app` — re-exports `AtlasApplication` from `atlas.runtime.application` |
+| **Memory** | ✅ Done | Conversation history, semantic embeddings, models, offline store, vector search |
+| **RAG** | ✅ Done | Retrieval-augmented generation service with upload-scoped ingestion |
+| **Network** | ✅ Done | WiFi client/AP mode, mDNS, monitor, NetworkManager backend, WPA supplicant, real CLI status |
+| **Plugins** | ✅ Done | Plugin core: registry, manifest validation, traversal-safe zip install, permissions |
+| **Secrets** | ✅ Done | Secure API key storage (keyring + 0600 encrypted file fallback) |
+| **Voice** | 🔧 Partial | Wake word (`openwakeword`), STT (`faster-whisper`), TTS (`piper-tts`), audio backend (`cli/voice` stubbed) |
+| **Update** | ✅ Done | Opt-in OTA update mechanism with fail-closed SHA-256 + Ed25519 signature verification |
+| **Image Builder** | ✅ Done | pi-gen pipeline producing `AtlasOS.img.xz` (key-only SSH, per-device first-boot password, minimal sudo) |
+| **Systemd** | ✅ Done | `atlas-api.service`, `atlas-kiosk.service`, `atlas-firstboot.service` (hardened) |
 | **Docker** | ✅ Done | `Dockerfile` + `docker-compose.yml` for containerized development |
 | **MQTT** | 🔧 Placeholder | IoT hub (interface stubbed, implementation pending) |
 
@@ -61,8 +61,7 @@ can all be developed, tested, and swapped out independently.
 
 ## AI Providers
 
-The AI engine supports **35+ cloud and local providers**, with an auto-routing strategy
-that prefers local models and falls back to cloud when needed.
+The AI engine supports **31 cloud and local providers** (`llama_cpp` + 30 cloud providers in `ProviderFactory`), with an auto-routing strategy that prefers local models and falls back to cloud when needed.
 
 ### Local
 | Provider | Description |
@@ -110,54 +109,66 @@ ATLAS_KIOSK_FULLSCREEN=1 ATLAS_MODELS_DIR=./models python -m atlas.ui.kiosk.main
 
 ### Desktop UI (Qt/QML Material Dashboard)
 
-Full dashboard for desktop/development use with 11 panels:
+Full dashboard for desktop/development use (`src/atlas/ui/dashboard/` and `src/atlas/ui/desktop/`):
 
 ```bash
-atlas desktop start
+python -m atlas.ui.dashboard.main
+# or legacy desktop UI:
+python -m atlas.ui.desktop.main
 ```
 
-Panels: Chat, Config, Logs, Memory, Models, Network, Plugins, Providers, Runtime, System, Voice.
+Desktop UI panels (`src/atlas/ui/desktop/resources/qml/panels/`): Chat, Config, Logs, Memory, Models, Network, Plugins, Providers, Runtime, System, Voice.
 
 ---
 
 ## CLI Reference
+
+Commands registered in `src/atlas/cli/main.py`:
 
 ```
 atlas start                Start the Atlas OS runtime
 atlas version              Show version
 atlas runtime status       Show runtime and service health
 atlas runtime stop         Graceful shutdown
+atlas runtime restart      Restart runtime
+atlas runtime health       Detailed health check
+atlas runtime services     List registered services
 
 atlas models list          List available GGUF models
+atlas models load          Load a model
+atlas models unload        Unload a model
+atlas models info          Show model details
 atlas models download      Download a model from HuggingFace
-atlas models select        Set the active model
+atlas models remove        Remove a local model
 
 atlas chat                 Interactive AI chat session
 atlas provider list        List AI providers and their status
+atlas provider info        Show provider details
+atlas provider health      Check provider health
 
 atlas session list         List active chat sessions
-
-atlas memory list          Browse stored memories
-atlas memory search        Semantic memory search
+atlas session new          Create a new chat session
+atlas session delete       Delete a chat session
 
 atlas config show          Print current configuration
+atlas config validate      Validate configuration
+atlas config edit          Open configuration in editor
 atlas doctor               System health diagnostics
 
-atlas network status       WiFi and connectivity info
-atlas network scan         Scan for WiFi networks
-atlas network connect      Connect to a WiFi network
-
-atlas voice status         Voice subsystem status
-atlas voice wake           Test wake word detection
-
-atlas plugins list         List installed plugins
-atlas plugins install      Install a plugin
-
-atlas desktop start        Launch the desktop Qt dashboard
-atlas kiosk start          Launch the kiosk UI
+atlas network status       Show real network interface and connectivity status
+atlas network scan         Scan for Wi-Fi networks
+atlas voice status         Voice subsystem status (preview stub)
+atlas plugins list         List installed plugins in plugins_dir
+atlas memory remember      Store a persistent memory
+atlas memory recall        Semantic memory search
+atlas memory list          List stored memories
+atlas rag ingest/search    Ingest and query local RAG documents
+atlas apikey list/set      Manage provider API keys in secure storage
+atlas kiosk start          Connect CLI kiosk monitor to API
 
 atlas logs                 Tail runtime logs
-atlas update               Pull latest Atlas OS from GitHub
+atlas shell                Open interactive shell
+atlas update --check       Check for signed GitHub releases (opt-in)
 ```
 
 ---
@@ -170,14 +181,12 @@ AtlasOS/
 │   ├── __init__.py
 │   ├── __main__.py
 │   ├── cli.py                  # CLI entry point
-│   ├── core/                   # Top-level composition root
-│   │   ├── __init__.py
-│   │   └── app.py              # AtlasCoreApp — wires all services
+│   ├── core/                   # Stub for LSP/type checking (`app.py`)
 │   ├── runtime/                # Lifecycle, DI, registry, health, heartbeat, tasks
 │   ├── config/                 # Pydantic settings + YAML/env loader
 │   ├── logging/                # Structured logging setup
-│   ├── cli/                    # Click subcommands (ai, config, desktop, kiosk, memory,
-│   │                           #   models, network, plugins, process_manager, rag,
+│   ├── cli/                    # Click subcommands (ai, apikey, config, doctor, kiosk,
+│   │                           #   memory, models, network, plugins, process_manager, rag,
 │   │                           #   runtime, system, voice)
 │   ├── ai/                     # AI engine
 │   │   ├── engine.py           # Inference engine
@@ -192,7 +201,7 @@ AtlasOS/
 │   │   ├── prompt.py           # Prompt builder
 │   │   ├── resource.py         # Resource manager
 │   │   ├── os_ai.py            # OS-level AI integration
-│   │   ├── providers/          # 35+ provider implementations
+│   │   ├── providers/          # 31 provider implementations (llama_cpp + 30 cloud)
 │   │   └── tools/              # Agentic tools (system, model, network, plugin,
 │   │                           #   voice, rag, runtime)
 │   ├── api/                    # FastAPI REST + WebSocket
@@ -236,7 +245,9 @@ AtlasOS/
 │   └── atlas.yaml              # Runtime configuration
 ├── data/                       # Runtime data (model registry, memory DB, users)
 ├── docs/
-│   └── architecture/           # runtime-core.md, raspberrypi5-arm64.md
+│   ├── architecture/           # runtime-core.md
+│   ├── yocto/                  # raspberrypi5-arm64.md
+│   └── *.txt                   # Specification, Prompt, Parameters, OutputFormat, KnownIssues
 ├── image/                      # pi-gen image builder → AtlasOS.img.xz
 │   └── stage-atlas/            # 4 build stages: base, install, kiosk, splash
 ├── models/                     # GGUF model files (populated after flash/download)
@@ -277,7 +288,7 @@ AtlasOS/
 
 ## Getting Started
 
-**Requires Python 3.12+.**
+**Requires Python 3.11+.** (See `pyproject.toml`; Ruff/Mypy target `py312`.)
 
 ```bash
 # Clone the repo
@@ -296,8 +307,8 @@ python scripts/demo_runtime.py
 # Launch the kiosk UI (development, windowed)
 python -m atlas.ui.kiosk.main
 
-# Launch the desktop dashboard
-atlas desktop start
+# Launch the dashboard UI
+python -m atlas.ui.dashboard.main
 ```
 
 ### Configuration
@@ -353,10 +364,9 @@ make -f image/Makefile image-build
 After boot:
 1. Wait ~90 seconds for first-boot provisioning (auto-reboots once)
 2. Plymouth splash → kiosk appears fullscreen
-3. Copy GGUF models over SSH:
+3. Copy GGUF models over SSH (key-only SSH; initial per-device console password is generated on first boot):
    ```bash
    scp model.gguf atlas@<PI-IP>:/home/atlas/AtlasOS/models/
-   # default password: atlas123
    ```
 
 See [`image/README.md`](image/README.md) for the full build and troubleshooting guide.
@@ -422,35 +432,35 @@ design rationale, state diagram, and startup/shutdown sequence.
 
 ### AI Engine
 
-The AI engine uses a **local-first routing strategy**:
+The AI engine defaults to **local-only offline-first routing** (`ai.default_role: local`, `ai.allow_cloud: false`):
 
 ```
 Request
   └─► ModelSelector — picks the best available model
-        └─► Router ─► Local (llama.cpp) ──► fast, private, offline
-                   └─► Cloud fallback ──► 35+ providers via unified API
+        └─► Router ─► Local (llama.cpp) ──► fast, private, offline (default)
+                   └─► Cloud fallback ──► only when ai.allow_cloud=true and ATLAS_OFFLINE!=1
 ```
 
-Sessions maintain conversation history with configurable context windows. The tool layer allows the AI to interact with OS subsystems (network, plugins, voice, runtime) as an agentic assistant.
+Sessions maintain conversation history with configurable context windows. Local RAG context is withheld from cloud requests unless `ai.allow_rag_in_cloud=true`.
 
 ### API
 
-Full REST + WebSocket API served by FastAPI:
+REST + WebSocket routers mounted under `/v1` via `atlas.api.create_api_app` (fail-closed auth, RBAC, CORS, security headers):
 
-| Route prefix | Description |
-|-------------|-------------|
-| `/v1/auth` | Login, token refresh |
-| `/v1/chat` | Chat completions (streaming + WebSocket) |
-| `/v1/models` | Model list, download, activation |
-| `/v1/memory` | Memory read/write/search |
-| `/v1/network` | WiFi scan, connect, status |
-| `/v1/plugins` | Plugin install/list/enable |
-| `/v1/providers` | Provider list and status |
-| `/v1/rag` | Document ingestion and retrieval |
-| `/v1/sessions` | Session management |
-| `/v1/system` | System metrics and logs |
-| `/v1/terminal` | Terminal WebSocket |
-| `/v1/voice` | Wake word + TTS control |
+| Router | Prefix / Endpoints |
+|--------|--------------------|
+| `auth` | `/v1/auth` — Login (rate-limited), refresh, logout, kiosk PIN pairing, paired devices |
+| `chat` | `/v1/chat` — Chat completions + OpenAI-compatible router |
+| `memory` | `/v1/memory` — Memory read/write/recall (delete requires admin) |
+| `models` | `/v1/models` — Model list/info; load/unload/download/delete require admin |
+| `network` | `/v1/network` — WiFi status, scan; connect/disconnect require admin |
+| `plugins` | `/v1/plugins` — Plugin list; enable/disable require admin |
+| `providers` | `/v1/providers` — Provider list and status |
+| `rag` | `/v1/rag` — Upload-scoped ingestion, query; delete/clear require admin |
+| `sessions` | `/v1/sessions` — Session management |
+| `system` | `/v1/health`, `/v1/ready` (public); `/v1/system/info`, `/v1/status`, `/v1/metrics` (auth); `/v1/shutdown`, `/v1/reboot`, `/v1/config` (admin) |
+| `terminal` | `/v1/terminal` — Admin-only authenticated WebSocket terminal (re-auth + TLS for LAN) |
+| `voice` | `/v1/voice` — Voice status, devices, TTS control |
 
 ---
 
@@ -458,7 +468,7 @@ Full REST + WebSocket API served by FastAPI:
 
 See [`CHANGELOG.md`](CHANGELOG.md) for the full version history.
 
-**Latest: v1.2.0** — Desktop UI (Qt/QML Material), full provider suite (35+ providers), agentic tools layer, complete memory + RAG + network modules.
+**Latest: v1.2.0** — Desktop UI (Qt/QML Material), full provider suite (31 providers), agentic tools layer, complete memory + RAG + network modules.
 
 ---
 

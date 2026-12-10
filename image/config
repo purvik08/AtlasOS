@@ -10,9 +10,12 @@ RELEASE="bookworm"
 DEPLOY_COMPRESSION="xz"
 DEPLOY_ZIP=0
 
-# Default user (created by stage2 baseline, then customised by stage-atlas)
+# Target architecture: arm64 for Raspberry Pi 5
+# This overrides pi-gen's default armhf bootstrap
+TARGET_ARCH="arm64"
+
+# Default user (created by stage2 baseline, password locked until first boot)
 FIRST_USER_NAME="atlas"
-FIRST_USER_PASS="atlas123"
 DISABLE_FIRST_BOOT_USER_RENAME=1
 
 # Locale / keyboard / timezone  — change TZ to your zone
@@ -21,7 +24,7 @@ KEYBOARD_KEYMAP="gb"
 KEYBOARD_LAYOUT="English (UK)"
 TIMEZONE_DEFAULT="Asia/Kolkata"
 
-# SSH enabled so models can be scp'd onto the device after flashing
+# SSH key-only (PasswordAuthentication disabled by stage-atlas hardening)
 ENABLE_SSH=1
 
 # Skip the full desktop stages — we only need stage2 (minimal Debian)

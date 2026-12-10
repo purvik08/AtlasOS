@@ -1,6 +1,23 @@
-"""Atlas OS network module.
+"""Atlas OS network module."""
 
-Not yet implemented. Reserved by the Atlas OS project structure; this
-package will be filled in by a later module per the build roadmap (see
-docs/architecture and the top-level README).
-"""
+from atlas.network.models import (
+    ConnectResult,
+    ConnectResultCode,
+    ConnectionStatus,
+    DeviceState,
+    DeviceType,
+    NetworkDevice,
+    WifiNetwork,
+)
+from atlas.network.service import NetworkService
+
+__all__ = [
+    "ConnectResult",
+    "ConnectResultCode",
+    "ConnectionStatus",
+    "DeviceState",
+    "DeviceType",
+    "NetworkDevice",
+    "NetworkService",
+    "WifiNetwork",
+]

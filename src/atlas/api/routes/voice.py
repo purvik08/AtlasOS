@@ -35,8 +35,8 @@ def get_voice_manager(app: AtlasApplication = Depends(get_app)) -> VoiceManager:
 
 @router.get("/status")
 async def voice_status(
-    vm: VoiceManager = Depends(get_voice_manager),
     api_key: Any = Depends(require_auth),
+    vm: VoiceManager = Depends(get_voice_manager),
 ) -> dict[str, Any]:
     """Get voice engine status (wake-word, STT, TTS, audio devices)."""
     return vm.get_status()
@@ -44,8 +44,8 @@ async def voice_status(
 
 @router.get("/devices")
 async def list_audio_devices(
-    vm: VoiceManager = Depends(get_voice_manager),
     api_key: Any = Depends(require_auth),
+    vm: VoiceManager = Depends(get_voice_manager),
 ) -> dict[str, Any]:
     """List available input microphones and output audio devices."""
     inputs = vm.list_input_devices()
@@ -78,8 +78,8 @@ async def list_audio_devices(
 @router.post("/speak")
 async def speak_text(
     request: SpeakRequest,
-    vm: VoiceManager = Depends(get_voice_manager),
     api_key: Any = Depends(require_auth),
+    vm: VoiceManager = Depends(get_voice_manager),
 ) -> dict[str, Any]:
     """Synthesize and play speech via Piper TTS."""
     try:

@@ -90,6 +90,11 @@ class DependencyContainer:
 
         return key in self._bindings
 
+    def __contains__(self, key: Any) -> bool:
+        """Support ``key in container`` membership checks."""
+
+        return key in self._bindings
+
     def resolve(self, key: Any) -> Any:
         """Resolve *key* to a concrete instance using a synchronous factory.
 

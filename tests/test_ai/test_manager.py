@@ -106,7 +106,23 @@ async def test_delete_session_unknown_raises(manager):
 # ---------------------------------------------------------------------------
 
 
-async def test_chat(manager):
+async def test_chat(manager, tmp_path, monkeypatch):
+    import sys
+    from types import SimpleNamespace
+
+    class _FakeLlama:
+        def __init__(self, **kw):
+            pass
+
+        def __call__(self, prompt, stream=False, **kw):
+            return {"choices": [{"text": "Hi there!"}], "usage": {"prompt_tokens": 2, "completion_tokens": 2}}
+
+    monkeypatch.setitem(sys.modules, "llama_cpp", SimpleNamespace(Llama=_FakeLlama))
+    gguf = tmp_path / "test-m.gguf"
+    gguf.write_bytes(b"GGUF" * 10)
+    manager.model_registry.scan(tmp_path)
+    await manager.load_model("test-m")
+
     s = manager.new_session(provider_name="llama_cpp", model_id="test-m")
     resp = await manager.chat(s.session_id, "Hello!")
     assert resp.provider_name == "llama_cpp"
@@ -124,7 +140,26 @@ async def test_chat_unknown_session_raises(manager):
         await manager.chat("invalid-session", "Hi")
 
 
-async def test_stream_chat(manager):
+async def test_stream_chat(manager, tmp_path, monkeypatch):
+    import sys
+    from types import SimpleNamespace
+
+    class _FakeLlama:
+        def __init__(self, **kw):
+            pass
+
+        def __call__(self, prompt, stream=False, **kw):
+            return iter([
+                {"choices": [{"text": "Streamed "}]},
+                {"choices": [{"text": "reply"}]},
+            ])
+
+    monkeypatch.setitem(sys.modules, "llama_cpp", SimpleNamespace(Llama=_FakeLlama))
+    gguf = tmp_path / "test-m.gguf"
+    gguf.write_bytes(b"GGUF" * 10)
+    manager.model_registry.scan(tmp_path)
+    await manager.load_model("test-m")
+
     s = manager.new_session(provider_name="llama_cpp", model_id="test-m")
     chunks = []
     async for chunk in manager.stream_chat(s.session_id, "Stream this"):
@@ -150,7 +185,11 @@ async def test_list_models(manager):
     assert len(models) > 0
 
 
-async def test_load_and_unload_model(manager, tmp_path):
+async def test_load_and_unload_model(manager, tmp_path, monkeypatch):
+    import sys
+    from types import SimpleNamespace
+
+    monkeypatch.setitem(sys.modules, "llama_cpp", SimpleNamespace(Llama=lambda **kw: object()))
     gguf = tmp_path / "custom.gguf"
     gguf.write_bytes(b"\x00" * 10)
     manager.model_registry.scan(tmp_path)

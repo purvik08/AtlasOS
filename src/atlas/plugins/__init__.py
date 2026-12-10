@@ -1,6 +1,13 @@
-"""Atlas OS plugins module.
+"""Atlas OS plugins module."""
 
-Not yet implemented. Reserved by the Atlas OS project structure; this
-package will be filled in by a later module per the build roadmap (see
-docs/architecture and the top-level README).
-"""
+from atlas.plugins.core import PluginInfo, PluginManager, PluginManifest
+from atlas.plugins.permissions import Permission, PermissionDeniedError, PermissionRegistry
+
+__all__ = [
+    "Permission",
+    "PermissionDeniedError",
+    "PermissionRegistry",
+    "PluginInfo",
+    "PluginManager",
+    "PluginManifest",
+]

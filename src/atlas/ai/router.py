@@ -22,6 +22,7 @@ SOLID note — the router is *Open/Closed*: new providers are registered via
 from __future__ import annotations
 
 import logging
+import os
 from typing import TYPE_CHECKING
 
 from atlas.ai.providers.base import AIProvider, ProviderRole
@@ -49,11 +50,21 @@ class AIRouter:
         ``ProviderRole.AUTO``.
     """
 
-    def __init__(self, default_role: ProviderRole = ProviderRole.AUTO) -> None:
+    def __init__(
+        self,
+        default_role: ProviderRole = ProviderRole.AUTO,
+        *,
+        allow_cloud: bool = True,
+    ) -> None:
         self._providers: dict[str, AIProvider] = {}
         self._registration_order: list[str] = []
         self._default_role = default_role
-        logger.debug("AIRouter initialised with default_role=%s.", default_role.value)
+        self._allow_cloud = allow_cloud
+        logger.debug(
+            "AIRouter initialised with default_role=%s, allow_cloud=%s.",
+            default_role.value,
+            allow_cloud,
+        )
 
     # ------------------------------------------------------------------
     # Registration
@@ -129,9 +140,20 @@ class AIRouter:
             If no suitable provider is available.
         """
         if provider_name is not None:
-            return self.get(provider_name)
+            selected = self.get(provider_name)
+            if selected.role is ProviderRole.CLOUD and os.environ.get("ATLAS_OFFLINE", "").strip() == "1":
+                raise ProviderNotFoundError(
+                    f"Cloud provider '{provider_name}' blocked while ATLAS_OFFLINE=1"
+                )
+            return selected
 
         effective_role = role if role is not None else self._default_role
+
+        if effective_role is ProviderRole.CLOUD:
+            if os.environ.get("ATLAS_OFFLINE", "").strip() == "1" or not self._allow_cloud:
+                raise ProviderNotFoundError(
+                    "Cloud inference is disabled (offline-first mode; enable ai.allow_cloud to opt in)"
+                )
 
         if effective_role is ProviderRole.AUTO:
             return self._select_auto()
@@ -190,17 +212,24 @@ class AIRouter:
         )
 
     def _select_auto(self) -> AIProvider:
-        """Prefer LOCAL, then CLOUD (offline-first)."""
-        for target_role in (ProviderRole.LOCAL, ProviderRole.CLOUD):
+        """Prefer LOCAL; only fall back to CLOUD when explicitly opted-in and online."""
+        offline = os.environ.get("ATLAS_OFFLINE", "").strip() == "1"
+        roles = (
+            (ProviderRole.LOCAL, ProviderRole.CLOUD)
+            if (self._allow_cloud and not offline)
+            else (ProviderRole.LOCAL,)
+        )
+        for target_role in roles:
             for name in self._registration_order:
                 p = self._providers[name]
                 if p.role is target_role:
-                    logger.debug(
-                        "AIRouter (auto): selected '%s' (role=%s).", name, target_role.value
-                    )
+                    if target_role is ProviderRole.CLOUD:
+                        logger.warning("AIRouter (auto): falling back to cloud provider '%s'", name)
+                    else:
+                        logger.debug("AIRouter (auto): selected '%s' (role=%s).", name, target_role.value)
                     return p
         raise ProviderNotFoundError(
-            "No providers available for auto-routing. "
+            "No eligible providers available for auto-routing. "
             f"Registered: {self.registered_names()}"
         )
 

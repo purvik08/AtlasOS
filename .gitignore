@@ -16,12 +16,14 @@ pip-wheel-metadata/
 
 # Models — never commit GGUF files, they are GBs in size
 models/*.gguf
+models/**/*.gguf
 models/*.bin
 models/*.ggml
 
 # Logs
 logs/*.log
 logs/*.log.*
+logs/*.png
 
 # Data
 data/
@@ -53,3 +55,11 @@ htmlcov/
 
 # pi-gen work dir (never commit the chroot)
 pi-gen/work/
+
+# Local tooling & docs
+.claude/
+.idea/
+.tmp/
+.mypy_cache/
+.ruff_cache/
+*.docx

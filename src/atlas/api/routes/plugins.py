@@ -7,7 +7,7 @@ from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 
-from atlas.api.auth import require_auth
+from atlas.api.auth import require_admin_access, require_auth
 from atlas.plugins.core import PluginManager
 from atlas.runtime.application import AtlasApplication
 
@@ -50,8 +50,8 @@ async def list_plugins(
 @router.post("/{plugin_name}/enable")
 async def enable_plugin(
     plugin_name: str,
+    api_key: Any = Depends(require_admin_access),
     app: AtlasApplication = Depends(get_app),
-    api_key: Any = Depends(require_auth),
 ) -> dict[str, Any]:
     """Enable a plugin."""
     pm = PluginManager(plugins_dir=app.config.plugins_dir)
@@ -65,8 +65,8 @@ async def enable_plugin(
 @router.post("/{plugin_name}/disable")
 async def disable_plugin(
     plugin_name: str,
+    api_key: Any = Depends(require_admin_access),
     app: AtlasApplication = Depends(get_app),
-    api_key: Any = Depends(require_auth),
 ) -> dict[str, Any]:
     """Disable a plugin."""
     pm = PluginManager(plugins_dir=app.config.plugins_dir)

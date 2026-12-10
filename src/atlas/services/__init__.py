@@ -1,6 +1,5 @@
-"""Atlas OS services module.
+"""Atlas OS shared service interfaces package."""
 
-Not yet implemented. Reserved by the Atlas OS project structure; this
-package will be filled in by a later module per the build roadmap (see
-docs/architecture and the top-level README).
-"""
+from atlas.runtime.registry import IService
+
+__all__ = ["IService"]

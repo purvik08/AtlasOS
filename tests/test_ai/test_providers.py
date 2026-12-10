@@ -108,11 +108,43 @@ async def test_chat_returns_chat_response(request, provider_fixture, user_messag
     assert isinstance(response.message.content, str)
 
 
-async def test_llama_chat_returns_stub_response(llama, user_message):
-    response = await llama.chat([user_message], model_id="nonexistent-model")
-    assert response.provider_name == "llama_cpp"
-    assert response.message.role is MessageRole.ASSISTANT
-    assert "STUB" in response.message.content
+async def test_llama_chat_requires_loaded_model(llama, user_message):
+    with pytest.raises(RuntimeError, match="not loaded"):
+        await llama.chat([user_message], model_id="nonexistent-model")
+
+
+async def test_llama_chat_and_stream_with_mock_llama(tmp_path, monkeypatch, user_message):
+    import sys
+    from types import SimpleNamespace
+
+    class _FakeLlama:
+        def __init__(self, **kwargs):
+            self.kwargs = kwargs
+
+        def __call__(self, prompt, stream=False, **kwargs):
+            if stream:
+                return iter([
+                    {"choices": [{"text": "Hello "}]},
+                    {"choices": [{"text": "world"}]},
+                ])
+            return {
+                "choices": [{"text": "Hello world"}],
+                "usage": {"prompt_tokens": 3, "completion_tokens": 2},
+            }
+
+    monkeypatch.setitem(sys.modules, "llama_cpp", SimpleNamespace(Llama=_FakeLlama))
+    gguf = tmp_path / "mock.gguf"
+    gguf.write_bytes(b"GGUF" * 10)
+    provider = LlamaCppProvider(models_dir=tmp_path)
+    await provider.load_model("mock")
+
+    resp = await provider.chat([user_message], model_id="mock")
+    assert resp.provider_name == "llama_cpp"
+    assert resp.message.role is MessageRole.ASSISTANT
+    assert resp.message.content == "Hello world"
+
+    chunks = [c async for c in provider.stream_chat([user_message], model_id="mock")]
+    assert "".join(chunks) == "Hello world"
 
 
 @pytest.mark.parametrize(
@@ -130,11 +162,10 @@ async def test_stream_chat_yields_strings(request, provider_fixture, user_messag
     assert chunks, "stream_chat must yield at least one chunk"
 
 
-async def test_llama_stream_chat_yields_chunks(llama, user_message):
-    chunks = []
-    async for chunk in llama.stream_chat([user_message], model_id="no-model"):
-        chunks.append(chunk)
-    assert chunks
+async def test_llama_stream_chat_requires_loaded_model(llama, user_message):
+    with pytest.raises(RuntimeError, match="not loaded"):
+        async for _ in llama.stream_chat([user_message], model_id="no-model"):
+            pass
 
 
 # ---------------------------------------------------------------------------
@@ -173,7 +204,11 @@ async def test_llama_load_unknown_model_raises(llama):
         await llama.load_model("nonexistent-model")
 
 
-async def test_llama_load_existing_model(tmp_path):
+async def test_llama_load_existing_model(tmp_path, monkeypatch):
+    import sys
+    from types import SimpleNamespace
+
+    monkeypatch.setitem(sys.modules, "llama_cpp", SimpleNamespace(Llama=lambda **kw: object()))
     gguf = tmp_path / "my-model.gguf"
     gguf.write_bytes(b"\x00" * 100)
     provider = LlamaCppProvider(models_dir=tmp_path)
@@ -183,7 +218,11 @@ async def test_llama_load_existing_model(tmp_path):
     assert health.status is ProviderStatus.HEALTHY
 
 
-async def test_llama_unload_model(tmp_path):
+async def test_llama_unload_model(tmp_path, monkeypatch):
+    import sys
+    from types import SimpleNamespace
+
+    monkeypatch.setitem(sys.modules, "llama_cpp", SimpleNamespace(Llama=lambda **kw: object()))
     gguf = tmp_path / "tiny.gguf"
     gguf.write_bytes(b"\x00" * 100)
     provider = LlamaCppProvider(models_dir=tmp_path)

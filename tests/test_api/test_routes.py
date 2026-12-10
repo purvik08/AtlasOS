@@ -6,6 +6,7 @@ import pytest
 from httpx import ASGITransport, AsyncClient
 
 from atlas.api import create_api_app
+from atlas.auth.models import LoginRequest, Role
 from atlas.config.settings import AtlasConfig
 from atlas.runtime.application import AtlasApplication
 
@@ -31,11 +32,16 @@ def fastapi_app(app):
 
 @pytest.fixture
 async def client(fastapi_app, app):
-    # Initialize AI manager in app
+    # Initialize AI manager in app and authenticate as admin
     ai_mgr = app.container.resolve("ai_manager")
     await ai_mgr.start()
+    auth_mgr = fastapi_app.state.local_auth_manager
+    auth_mgr.create_user("testadmin", "testadminpass123", Role.ADMIN)
+    tok = auth_mgr.authenticate(LoginRequest(username="testadmin", password="testadminpass123")).access_token
     async with AsyncClient(
-        transport=ASGITransport(app=fastapi_app), base_url="http://test"
+        transport=ASGITransport(app=fastapi_app),
+        base_url="http://test",
+        headers={"Authorization": f"Bearer {tok}"},
     ) as ac:
         yield ac
     await ai_mgr.stop()

@@ -16,7 +16,7 @@ except ImportError:
     logger = logging.getLogger(__name__)
 
 # Import WifiNetwork for type annotations
-from .__init__ import WifiNetwork
+from atlas.network.models import WifiNetwork
 
 # Import our new DBus backends
 from .nm import get_network_manager

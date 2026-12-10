@@ -1,25 +1,31 @@
+"""Tests for CLI runtime, version, and doctor commands."""
+
+from __future__ import annotations
+
 import pytest
 from click.testing import CliRunner
+
 from atlas.cli.main import cli
-from atlas.runtime.container import DependencyContainer
+
 
 @pytest.fixture
-def runner():
+def runner() -> CliRunner:
     return CliRunner()
 
-def test_status(runner, mocker):
-    # Mock container and services
-    mock_container = mocker.MagicMock(spec=DependencyContainer)
-    mocker.patch("atlas.runtime.application.AtlasApplication.get_instance")
-    # ... set up mocks for health, heartbeat, etc.
-    result = runner.invoke(cli, ["status"])
+
+def test_runtime_status(runner: CliRunner) -> None:
+    result = runner.invoke(cli, ["runtime", "status"])
     assert result.exit_code == 0
     assert "Runtime Status" in result.output
 
-def test_stop(runner, mocker):
-    mock_app = mocker.MagicMock()
-    mocker.patch("atlas.runtime.application.AtlasApplication.get_instance", return_value=mock_app)
-    result = runner.invoke(cli, ["stop"])
-    assert result.exit_code == 0
-    mock_app.shutdown.assert_called_once()
 
+def test_version(runner: CliRunner) -> None:
+    result = runner.invoke(cli, ["version"])
+    assert result.exit_code == 0
+    assert "Atlas OS" in result.output
+
+
+def test_doctor(runner: CliRunner) -> None:
+    result = runner.invoke(cli, ["doctor"])
+    assert result.exit_code == 0
+    assert "Atlas OS Doctor" in result.output

@@ -1,7 +1,6 @@
 """Main CLI entry point for Atlas OS."""
 
 import click
-import sys
 from pathlib import Path
 
 import asyncio
@@ -9,15 +8,19 @@ import asyncio
 from atlas.config.loader import load_config
 from atlas.runtime.application import AtlasApplication
 
+from atlas.cli.ai import chat_command, provider_group, session_group
+from atlas.cli.apikey import apikey_group
 from atlas.cli.config import config_group
 from atlas.cli.doctor import doctor
+from atlas.cli.kiosk import kiosk_group
+from atlas.cli.memory import memory_group
 from atlas.cli.models import models_group
 from atlas.cli.network import network_group
 from atlas.cli.plugins import plugins_group
+from atlas.cli.rag import rag_group
 from atlas.cli.runtime import runtime_group
 from atlas.cli.system import logs, runtime_info, shell, update
 from atlas.cli.voice import voice_group
-from atlas.cli.ai import chat_command, provider_group, session_group
 
 from rich.console import Console
 
@@ -71,6 +74,10 @@ cli.add_command(voice_group)
 cli.add_command(plugins_group)
 cli.add_command(runtime_group)
 cli.add_command(doctor)
+cli.add_command(memory_group)
+cli.add_command(rag_group)
+cli.add_command(apikey_group)
+cli.add_command(kiosk_group)
 # Phase 5: AI Engine
 cli.add_command(chat_command)
 cli.add_command(provider_group)

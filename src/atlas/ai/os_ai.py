@@ -241,10 +241,6 @@ class AtlasOSAI:
 
         # 3. Route to LLM via AI Manager
         if self.ai_manager is not None:
-            prompt_text = clean_text
-            if rag_context:
-                prompt_text = f"{rag_context}\n\nUser Question: {clean_text}"
-
             try:
                 session = None
                 if session_id:
@@ -256,10 +252,20 @@ class AtlasOSAI:
                     session = self.ai_manager.new_session(model_id=effective_model)
                     session_id = session.session_id
 
+                # H-06: never send local RAG/memory context to cloud providers without explicit opt-in
+                attach_rag = bool(rag_context)
+                if attach_rag and getattr(session, "provider_name", "llama_cpp") != "llama_cpp":
+                    cfg = getattr(self.ai_manager, "_config", None)
+                    ai_cfg = getattr(cfg, "ai", None)
+                    if not getattr(ai_cfg, "allow_rag_in_cloud", False):
+                        logger.info("H-06: withholding local RAG context from cloud provider '%s'", session.provider_name)
+                        attach_rag = False
+
+                prompt_text = f"{rag_context}\n\nUser Question: {clean_text}" if attach_rag else clean_text
                 chat_res = await self.ai_manager.chat(session_id, prompt_text, **kwargs)
                 return AtlasAIResponse(
                     content=chat_res.message.content,
-                    rag_sources=rag_sources,
+                    rag_sources=rag_sources if attach_rag else [],
                 )
             except Exception as exc:
                 logger.warning("AtlasOSAI LLM chat failed: %s", exc)
@@ -307,10 +313,6 @@ class AtlasOSAI:
                 rag_context = self.rag_service.build_rag_context(clean_text, top_k=2)
 
         if self.ai_manager is not None:
-            prompt_text = clean_text
-            if rag_context:
-                prompt_text = f"{rag_context}\n\nUser Question: {clean_text}"
-
             session = None
             if session_id:
                 try:
@@ -320,6 +322,16 @@ class AtlasOSAI:
             if session is None:
                 session = self.ai_manager.new_session(model_id=effective_model)
                 session_id = session.session_id
+
+            attach_rag = bool(rag_context)
+            if attach_rag and getattr(session, "provider_name", "llama_cpp") != "llama_cpp":
+                cfg = getattr(self.ai_manager, "_config", None)
+                ai_cfg = getattr(cfg, "ai", None)
+                if not getattr(ai_cfg, "allow_rag_in_cloud", False):
+                    logger.info("H-06: withholding local RAG context from cloud stream '%s'", session.provider_name)
+                    attach_rag = False
+
+            prompt_text = f"{rag_context}\n\nUser Question: {clean_text}" if attach_rag else clean_text
 
             async for chunk in self.ai_manager.stream_chat(session_id, prompt_text, **kwargs):
                 yield chunk

@@ -1,0 +1,12 @@
+name: test-plugin
+version: 0.1.0
+description: test-plugin plugin for Atlas OS
+author: Atlas OS Developer
+license: MIT
+homepage: ''
+repository: ''
+entry_point: main:Plugin
+dependencies: []
+atlas_version: '>=0.1.0'
+permissions: []
+config_schema: {}

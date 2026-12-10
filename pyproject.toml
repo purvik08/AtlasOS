@@ -29,6 +29,7 @@ dependencies = [
     "keyring>=25",
     "loguru>=0.7",
     "numpy>=1.26",
+    "dbus-next>=0.2; sys_platform == 'linux'",
 ]
 
 [project.scripts]
@@ -54,9 +55,10 @@ voice = ["sounddevice", "openwakeword", "faster-whisper", "pyaudio"]
 mqtt = ["paho-mqtt"]
 ui = ["PySide6>=6.7"]
 network = ["zeroconf>=0.132", "dbus-next>=0.2"]
+bluetooth = ["dbus-next>=0.2"]
 memory = ["sentence-transformers>=3.0", "lancedb>=0.13"]
 # Install everything for development on a Pi:
-all = ["atlas-os[local,voice,mqtt,ui,network,memory,dev]"]
+all = ["atlas-os[local,voice,mqtt,ui,network,bluetooth,memory,dev]"]
 
 [build-system]
 requires = ["hatchling"]

@@ -56,6 +56,17 @@ apt-get install -y --no-install-recommends \
     python3-pyside6.qtwidgets \
     python3-pyside6.qtnetwork
 
+# Bluetooth (BlueZ) + PipeWire audio stack (auto-routes paired speakers)
+apt-get install -y --no-install-recommends \
+    bluez \
+    bluez-tools \
+    rfkill \
+    pipewire \
+    pipewire-pulse \
+    pipewire-alsa \
+    wireplumber \
+    libspa-0.2-bluetooth
+
 # Runtime utilities
 apt-get install -y --no-install-recommends \
     policykit-1 \

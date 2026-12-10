@@ -17,9 +17,33 @@ Type=simple
 UNIT
 
 # ----------------------------------------------------------------
-# Disable services that waste RAM and CPU on a kiosk device
+# Enable Bluetooth & PipeWire audio routing; disable unused services
 # ----------------------------------------------------------------
-systemctl disable bluetooth   2>/dev/null || true
+systemctl enable bluetooth 2>/dev/null || true
+rfkill unblock bluetooth 2>/dev/null || true
+loginctl enable-linger atlas 2>/dev/null || true
+sudo -u atlas systemctl --user enable pipewire.service pipewire-pulse.service wireplumber.service 2>/dev/null || true
+
+# Auto-enable A2DP / autoswitch Bluetooth audio sinks in WirePlumber (0.4 Lua & 0.5 conf)
+mkdir -p /etc/wireplumber/bluetooth.lua.d
+cat > /etc/wireplumber/bluetooth.lua.d/51-atlas-bluetooth-autoswitch.lua << 'WP_LUA'
+bluez_monitor.properties = bluez_monitor.properties or {}
+bluez_monitor.properties["bluez5.enable-sbc-xq"] = true
+bluez_monitor.properties["bluez5.enable-msbc"] = true
+bluez_monitor.properties["bluez5.enable-hw-volume"] = true
+bluez_monitor.properties["bluez5.autoswitch-profile"] = true
+WP_LUA
+
+mkdir -p /etc/wireplumber/wireplumber.conf.d
+cat > /etc/wireplumber/wireplumber.conf.d/51-atlas-bluetooth-autoswitch.conf << 'WP_CONF'
+monitor.bluez.properties = {
+  bluez5.enable-sbc-xq = true
+  bluez5.enable-msbc = true
+  bluez5.enable-hw-volume = true
+  bluez5.autoswitch-profile = true
+}
+WP_CONF
+
 systemctl disable avahi-daemon 2>/dev/null || true
 systemctl disable triggerhappy 2>/dev/null || true
 systemctl disable apt-daily.service 2>/dev/null || true

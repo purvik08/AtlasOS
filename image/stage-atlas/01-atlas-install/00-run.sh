@@ -15,7 +15,7 @@ if ! id -u atlas &>/dev/null; then
     useradd -m -s /bin/bash atlas
 fi
 passwd -l atlas
-usermod -aG video,audio,input,render atlas
+usermod -aG video,audio,input,render,bluetooth atlas
 
 # Minimal least-privilege sudoers (reboot/poweroff/nmcli only — never NOPASSWD:ALL)
 cat > /etc/sudoers.d/atlas << 'SUDOERS'

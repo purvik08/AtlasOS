@@ -8,6 +8,7 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](pyproject.toml)
 [![FastAPI](https://img.shields.io/badge/FastAPI-0.115%2B-green?logo=fastapi)](https://fastapi.tiangolo.com)
 [![PySide6](https://img.shields.io/badge/PySide6-Qt%2FQML-41CD52?logo=qt)](https://doc.qt.io/qtforpython/)
+[![Architecture diagram](https://gitdiagram.com/diagram-badge.svg)](https://gitdiagram.com/purvik08/atlasos?utm_source=readme&utm_medium=badge)
 
 </div>
 
@@ -28,6 +29,8 @@ The project is designed as an operating-system layer for edge AI rather than a s
 - Permissioned plugins, secure API-key storage, signed update verification, and systemd deployment assets
 
 ## Architecture
+
+Explore the interactive codebase diagram to trace the repository's modules and their relationships: [open the Atlas OS architecture diagram](https://gitdiagram.com/purvik08/atlasos?utm_source=readme&utm_medium=badge).
 
 ```text
 Touch kiosk / desktop dashboard / CLI / SDK

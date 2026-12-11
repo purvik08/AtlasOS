@@ -6,6 +6,8 @@ import "../components"
 Item {
     id: root
 
+    readonly property bool hasActiveModel: llmModel.activeModelName !== ""
+
     // Scroll to bottom whenever a new message arrives
     Connections {
         target: chatModel
@@ -44,8 +46,8 @@ Item {
                 Text {
                     id: modelPillText
                     anchors.centerIn: parent
-                    text: "\u25CF  qwen2.5:3b-instruct · :9001"
-                    color: Theme.accentCyan
+                    text: root.hasActiveModel ? "\u25CF  " + llmModel.activeModelName + "  ·  :" + llmModel.activeModelPort : "No local model loaded"
+                    color: root.hasActiveModel ? Theme.accentCyan : Theme.textMuted
                     font.pixelSize: 12
                     font.family: Theme.fontMono
                 }
@@ -90,7 +92,7 @@ Item {
 
                     // Bubble
                     Rectangle {
-                        width: Math.min(implicitWidth, listView.width * 0.72)
+                        width: Math.min(listView.width * 0.72, Math.max(120, bubbleText.implicitWidth + 24))
                         height: bubbleText.implicitHeight + 18
                         radius: Theme.radiusMd
                         color: sender === "user" ? Theme.bgElevated : Theme.bgPanel
@@ -117,11 +119,10 @@ Item {
                     }
                 }
 
-                // Typing indicator row
-                Item {
+                footer: Item {
                     visible: false
                     id: typingRow
-                    width: listView.width
+                    width: ListView.view ? ListView.view.width : 0
                     height: 32
 
                     Connections {

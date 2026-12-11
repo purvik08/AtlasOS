@@ -72,6 +72,7 @@ def _try_build_ai_manager(models_dir: Path) -> tuple[object | None, str]:
 
     try:
         import asyncio
+
         from atlas.ai.manager import AIManager
         from atlas.config.settings import AtlasConfig
 
@@ -124,10 +125,10 @@ def create_engine(app: QGuiApplication) -> QQmlApplicationEngine:
         "chatModel",
         ChatModel(app, ai_manager=ai_manager, session_id=session_id),
     )
-    context.setContextProperty(
-        "llmModel",
-        LlmModel(app, models_dir=str(models_dir)),
-    )
+    llm_model = LlmModel(app, models_dir=str(models_dir))
+    if ai_manager is not None:
+        llm_model.markFirstModelLoaded()
+    context.setContextProperty("llmModel", llm_model)
     context.setContextProperty("meshModel", MeshModel(app))
     context.setContextProperty("wifiModel", WifiModel(app))
     context.setContextProperty("memoryModel", MemoryModel(app))

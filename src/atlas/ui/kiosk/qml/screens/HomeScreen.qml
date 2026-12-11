@@ -5,19 +5,6 @@ import "../components"
 Item {
     id: root
 
-    // Cycle through moods for demo; real backend sets these via appState.mood
-    Timer {
-        interval: 3800
-        running: true
-        repeat: true
-        property var moods: ["idle", "listening", "thinking", "speaking", "idle", "idle"]
-        property int idx: 0
-        onTriggered: {
-            idx = (idx + 1) % moods.length
-            appState.setMood(moods[idx])
-        }
-    }
-
     // Background particle grid (static ambient texture)
     Canvas {
         id: grid
@@ -46,17 +33,27 @@ Item {
     }
 
     // Home App Launcher Grid (installed plugins as tappable icons)
-    Row {
+    Flickable {
         id: homeAppGrid
         visible: launcherModel.apps.length > 0
         anchors.bottom: statsRow.top
         anchors.bottomMargin: 18
-        anchors.horizontalCenter: parent.horizontalCenter
-        spacing: 12
+        anchors.left: parent.left
+        anchors.right: parent.right
+        height: 82
+        contentWidth: launcherRow.width
+        contentHeight: height
+        clip: true
+        boundsBehavior: Flickable.StopAtBounds
 
-        Repeater {
-            model: launcherModel.apps
-            delegate: Rectangle {
+        Row {
+            id: launcherRow
+            height: parent.height
+            spacing: 12
+
+            Repeater {
+                model: launcherModel.apps
+                delegate: Rectangle {
                 width: 118
                 height: 82
                 radius: Theme.radiusMd
@@ -94,9 +91,10 @@ Item {
                     }
                 }
 
-                MouseArea {
-                    anchors.fill: parent
-                    onClicked: launcherModel.launchApp(modelData.id)
+                    MouseArea {
+                        anchors.fill: parent
+                        onClicked: launcherModel.launchApp(modelData.id)
+                    }
                 }
             }
         }

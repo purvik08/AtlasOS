@@ -24,7 +24,16 @@ import logging
 from pathlib import Path
 from typing import Any
 
-from PySide6.QtCore import QAbstractListModel, QModelIndex, QObject, Qt, QTimer, Slot
+from PySide6.QtCore import (
+    Property,
+    QAbstractListModel,
+    QModelIndex,
+    QObject,
+    Qt,
+    QTimer,
+    Signal,
+    Slot,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -89,6 +98,7 @@ class LlmModel(QAbstractListModel):
     ProgressRole = Qt.ItemDataRole.UserRole + 6
     TemperatureRole = Qt.ItemDataRole.UserRole + 7
     ContextSizeRole = Qt.ItemDataRole.UserRole + 8
+    activeModelChanged = Signal()
 
     def __init__(self, parent: QObject | None = None, models_dir: str = "./models") -> None:
         super().__init__(parent)
@@ -112,7 +122,7 @@ class LlmModel(QAbstractListModel):
             self.ContextSizeRole: b"contextSize",
         }
 
-    def rowCount(self, parent: QModelIndex = QModelIndex()) -> int:
+    def rowCount(self, parent: QModelIndex = QModelIndex()) -> int:  # noqa: B008
         return 0 if parent.isValid() else len(self._models)
 
     def data(self, index: QModelIndex, role: int = Qt.ItemDataRole.DisplayRole) -> Any:
@@ -147,11 +157,44 @@ class LlmModel(QAbstractListModel):
         if entry["status"] == "loaded":
             entry["status"] = "unloaded"
         elif entry["status"] == "unloaded":
+            # Only one model can be the active local inference target.
+            for other_row, other in enumerate(self._models):
+                if other_row != row and other["status"] == "loaded":
+                    other["status"] = "unloaded"
+                    other_index = self.index(other_row, 0)
+                    self.dataChanged.emit(other_index, other_index, [self.StatusRole])
             entry["status"] = "loaded"
         else:
             return
         idx = self.index(row, 0)
         self.dataChanged.emit(idx, idx, [self.StatusRole])
+        self.activeModelChanged.emit()
+
+    def _get_active_model_name(self) -> str:
+        for entry in self._models:
+            if entry["status"] == "loaded":
+                return str(entry["name"])
+        return ""
+
+    activeModelName = Property(str, _get_active_model_name, notify=activeModelChanged)
+
+    def _get_active_model_port(self) -> int:
+        for entry in self._models:
+            if entry["status"] == "loaded":
+                return int(entry["port"])
+        return 0
+
+    activeModelPort = Property(int, _get_active_model_port, notify=activeModelChanged)
+
+    @Slot()
+    def markFirstModelLoaded(self) -> None:
+        """Synchronize the view model with the manager's startup model."""
+        if not self._models or self._get_active_model_name():
+            return
+        self._models[0]["status"] = "loaded"
+        first_index = self.index(0, 0)
+        self.dataChanged.emit(first_index, first_index, [self.StatusRole])
+        self.activeModelChanged.emit()
 
     @Slot(int, float)
     def setTemperature(self, row: int, value: float) -> None:

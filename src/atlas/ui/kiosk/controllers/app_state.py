@@ -18,7 +18,9 @@ System stats (CPU, RAM, temperature) are now read from the real hardware via
 
 from __future__ import annotations
 
+import socket
 import subprocess
+import time
 
 import psutil
 from PySide6.QtCore import Property, QObject, QTimer, Signal, Slot
@@ -75,6 +77,7 @@ class AppState(QObject):
     brightnessChanged = Signal()
     hostnameChanged = Signal()
     ipAddressChanged = Signal()
+    diskUsageChanged = Signal()
     toastRequested = Signal(str)  # transient message for the UI to display
 
     def __init__(self, parent: QObject | None = None) -> None:
@@ -86,10 +89,13 @@ class AppState(QObject):
         self._cpu_percent = 0.0
         self._ram_percent = 0.0
         self._temp_celsius = 0.0
-        self._uptime_seconds = 0
+        self._uptime_seconds = max(0, int(time.time() - psutil.boot_time()))
         self._brightness = 80
-        self._hostname = "atlas-desk.local"
-        self._ip_address = "192.168.1.42"
+        self._hostname = socket.gethostname()
+        self._ip_address = self._detect_ip_address()
+        self._disk_used_gb = 0.0
+        self._disk_total_gb = 0.0
+        self._disk_percent = 0.0
 
         # Seed with real values immediately so the UI shows something on first
         # render instead of all-zeros.
@@ -139,7 +145,9 @@ class AppState(QObject):
         if not value:
             self._set_mood("idle")
 
-    voiceEnabled = Property(bool, _get_voice_enabled, _set_voice_enabled, notify=voiceEnabledChanged)
+    voiceEnabled = Property(
+        bool, _get_voice_enabled, _set_voice_enabled, notify=voiceEnabledChanged
+    )
 
     @Slot()
     def toggleVoice(self) -> None:
@@ -183,6 +191,20 @@ class AppState(QObject):
         mem = psutil.virtual_memory()
         self._ram_percent = float(mem.percent)
         self._temp_celsius = _read_cpu_temp()
+        disk = psutil.disk_usage("/")
+        self._disk_used_gb = disk.used / (1024**3)
+        self._disk_total_gb = disk.total / (1024**3)
+        self._disk_percent = float(disk.percent)
+
+    @staticmethod
+    def _detect_ip_address() -> str:
+        """Return the primary LAN address without relying on a public service."""
+        try:
+            with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as probe:
+                probe.connect(("10.255.255.255", 1))
+                return str(probe.getsockname()[0])
+        except OSError:
+            return "127.0.0.1"
 
     def _get_cpu_percent(self) -> float:
         return self._cpu_percent
@@ -205,6 +227,7 @@ class AppState(QObject):
         self.cpuPercentChanged.emit()
         self.ramPercentChanged.emit()
         self.tempCelsiusChanged.emit()
+        self.diskUsageChanged.emit()
 
     def _get_uptime_seconds(self) -> int:
         return self._uptime_seconds
@@ -242,6 +265,21 @@ class AppState(QObject):
         return self._ip_address
 
     ipAddress = Property(str, _get_ip_address, notify=ipAddressChanged)
+
+    def _get_disk_used_gb(self) -> float:
+        return self._disk_used_gb
+
+    diskUsedGb = Property(float, _get_disk_used_gb, notify=diskUsageChanged)
+
+    def _get_disk_total_gb(self) -> float:
+        return self._disk_total_gb
+
+    diskTotalGb = Property(float, _get_disk_total_gb, notify=diskUsageChanged)
+
+    def _get_disk_percent(self) -> float:
+        return self._disk_percent
+
+    diskPercent = Property(float, _get_disk_percent, notify=diskUsageChanged)
 
     # -- power actions (mock: surfaces a toast; real impl lands with System) ----
 

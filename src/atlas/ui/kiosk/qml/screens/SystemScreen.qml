@@ -187,7 +187,7 @@ Item {
                     }
                 }
 
-                // Storage mock
+                // Storage
                 Rectangle {
                     width: parent.width; height: 90
                     radius: Theme.radiusMd
@@ -200,13 +200,13 @@ Item {
                         Row {
                             spacing: 6
                             Text { text: "Storage"; color: Theme.textMuted; font.pixelSize: 13 }
-                            Text { text: "14.2 / 64 GB"; color: Theme.accentCyan; font.pixelSize: 13; font.family: Theme.fontMono }
+                            Text { text: appState.diskUsedGb.toFixed(1) + " / " + appState.diskTotalGb.toFixed(1) + " GB"; color: Theme.accentCyan; font.pixelSize: 13; font.family: Theme.fontMono }
                         }
                         Rectangle {
                             width: parent.width; height: 8; radius: 4
                             color: Theme.bgElevated
                             Rectangle {
-                                width: parent.width * 0.22; height: parent.height; radius: parent.radius
+                                width: parent.width * (appState.diskPercent / 100); height: parent.height; radius: parent.radius
                                 color: Theme.accentCyan
                             }
                         }

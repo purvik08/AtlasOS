@@ -96,11 +96,11 @@ Window {
     Item {
         anchors { left: navBar.right; right: parent.right; top: header.bottom; bottom: parent.bottom }
 
-        // All seven screens live in the StackLayout-equivalent ItemGroup.
+        // All eight screens live in the StackLayout-equivalent ItemGroup.
         // Only the active screen is visible; the rest are hidden (not
         // destroyed) so models retain their live state while off-screen.
         Repeater {
-            model: 7
+            model: 8
             Item {
                 anchors.fill: parent
                 visible: index === stack.currentIndex
@@ -112,6 +112,7 @@ Window {
                     source: [
                         "screens/HomeScreen.qml",
                         "screens/ChatScreen.qml",
+                        "screens/AppsScreen.qml",
                         "screens/ModelsScreen.qml",
                         "screens/NetworkScreen.qml",
                         "screens/VoiceScreen.qml",
@@ -125,6 +126,47 @@ Window {
         // This invisible Item holds the currentIndex used to select the active screen
         Item { id: stack; property int currentIndex: 0 }
     }
+
+    // Full-screen plugin QML container (opens when user taps a plugin app icon)
+    Rectangle {
+        id: pluginFullscreenHost
+        anchors.fill: parent
+        color: Theme.bgPrimary
+        visible: launcherModel.activeApp && launcherModel.activeApp.qml_url !== undefined && launcherModel.activeApp.qml_url !== ""
+        z: 90
+
+        Loader {
+            id: pluginAppLoader
+            anchors.fill: parent
+            source: (launcherModel.activeApp && launcherModel.activeApp.qml_url) ? launcherModel.activeApp.qml_url : ""
+        }
+
+        Rectangle {
+            anchors { top: parent.top; right: parent.right; margins: 16 }
+            width: 112; height: 38; radius: Theme.radiusMd
+            color: Theme.bgPanel
+            border.color: Theme.accentCyan; border.width: 1
+            z: 92
+
+            Text {
+                anchors.centerIn: parent
+                text: "\u2715  Home"
+                color: Theme.textPrimary
+                font.pixelSize: 13
+                font.bold: true
+            }
+            MouseArea {
+                anchors.fill: parent
+                onClicked: launcherModel.closeApp()
+            }
+        }
+    }
+
+    // Consent prompt for plugin permissions
+    PluginConsentDialog {}
+
+    // On-screen confirmation for AI-triggered high-risk actions
+    ConfirmationDialog {}
 
     // Toast overlay — sits above everything
     ToastOverlay {
@@ -140,9 +182,14 @@ Window {
             root.visibility = Window.FullScreen
     }
 
-    // Forward appState.toastRequested to the overlay
+    // Forward appState.toastRequested and launcherModel status messages to overlay
     Connections {
         target: appState
         function onToastRequested(message) { toast.show(message) }
+    }
+
+    Connections {
+        target: launcherModel
+        function onStatusMessage(message) { toast.show(message) }
     }
 }

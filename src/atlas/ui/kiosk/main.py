@@ -39,6 +39,7 @@ from atlas.ui.kiosk.models.chat_model import ChatModel
 from atlas.ui.kiosk.models.llm_model import LlmModel
 from atlas.ui.kiosk.models.memory_model import MemoryModel
 from atlas.ui.kiosk.models.network_model import MeshModel, WifiModel
+from atlas.ui.kiosk.models.plugin_launcher_model import PluginLauncherModel
 
 logger = logging.getLogger(__name__)
 
@@ -130,6 +131,7 @@ def create_engine(app: QGuiApplication) -> QQmlApplicationEngine:
     context.setContextProperty("meshModel", MeshModel(app))
     context.setContextProperty("wifiModel", WifiModel(app))
     context.setContextProperty("memoryModel", MemoryModel(app))
+    context.setContextProperty("launcherModel", PluginLauncherModel(app))
     context.setContextProperty(
         "fullscreenMode",
         os.environ.get("ATLAS_KIOSK_FULLSCREEN") == "1",

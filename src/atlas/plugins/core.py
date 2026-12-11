@@ -14,12 +14,13 @@ import shutil
 import sys
 import tempfile
 import zipfile
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
 import yaml
 
+from atlas.plugins.manifest import PluginManifest, validate_plugin_name
 from atlas.plugins.permissions import (
     Permission,
     PermissionDeniedError,
@@ -30,59 +31,12 @@ from atlas.utils import get_python_executable
 
 logger = logging.getLogger(__name__)
 
-_PLUGIN_NAME_RE = re.compile(r"^[a-z0-9][a-z0-9_-]{0,40}$")
 _MAX_ZIP_MEMBERS = 500
 _MAX_ZIP_UNCOMPRESSED_BYTES = 50 * 1024 * 1024  # 50 MiB
 
 
 def _validate_plugin_name(name: str) -> str:
-    if not _PLUGIN_NAME_RE.match(name):
-        raise ValueError(
-            f"Invalid plugin name {name!r}: must match ^[a-z0-9][a-z0-9_-]{{0,40}}$"
-        )
-    return name
-
-
-@dataclass
-class PluginManifest:
-    """Plugin manifest (atlas-plugin.yaml)"""
-    name: str
-    version: str
-    description: str = ""
-    author: str = ""
-    license: str = "MIT"
-    homepage: str = ""
-    repository: str = ""
-    entry_point: str = "main:Plugin"
-    dependencies: list[str] = field(default_factory=list)
-    atlas_version: str = ">=0.1.0"
-    permissions: list[str] = field(default_factory=list)
-    config_schema: dict[str, Any] = field(default_factory=dict)
-    trusted: bool = False
-
-    @classmethod
-    def from_yaml(cls, path: Path) -> PluginManifest:
-        """Load manifest from YAML file."""
-        with path.open("r", encoding="utf-8") as f:
-            data = yaml.safe_load(f)
-        return cls(**data)
-
-    def to_dict(self) -> dict[str, Any]:
-        return {
-            "name": self.name,
-            "version": self.version,
-            "description": self.description,
-            "author": self.author,
-            "license": self.license,
-            "homepage": self.homepage,
-            "repository": self.repository,
-            "entry_point": self.entry_point,
-            "dependencies": self.dependencies,
-            "atlas_version": self.atlas_version,
-            "permissions": self.permissions,
-            "config_schema": self.config_schema,
-            "trusted": self.trusted,
-        }
+    return validate_plugin_name(name)
 
 
 @dataclass

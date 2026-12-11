@@ -40,13 +40,16 @@ class AtlasOSAI:
         rag_service: RAGService | None = None,
         tool_registry: ToolRegistry | None = None,
         container: Any | None = None,
+        plugin_runtime: Any | None = None,
     ) -> None:
         self.ai_manager = ai_manager
         self.container = container
         self.rag_service = rag_service or RAGService()
+        self.plugin_runtime = plugin_runtime
         self.tool_registry = tool_registry or create_default_tool_registry(
             container=container,
             rag_service=self.rag_service,
+            plugin_runtime=plugin_runtime,
         )
 
     def _match_system_intent(self, text: str) -> tuple[str, dict[str, Any]] | None:
@@ -94,6 +97,56 @@ class AtlasOSAI:
 
         if any(w in t for w in ("list plugins", "what plugins", "installed plugins", "show plugins")):
             return "list_plugins", {}
+
+        # 7. Auto-registered plugin AI tools (trigger phrases, param hints, or explicit tool name)
+        plugin_tools = {
+            tool.name: tool
+            for tool in self.tool_registry.list_tools()
+            if getattr(tool, "_plugin_name", None)
+        }
+        if plugin_tools:
+            if "spotify_whats_playing" in plugin_tools and any(
+                w in t for w in ("what's playing", "whats playing", "what song is playing", "current song")
+            ):
+                return "spotify_whats_playing", {}
+            if "spotify_pause" in plugin_tools and any(
+                w in t for w in ("pause spotify", "pause music", "stop music", "pause playback")
+            ):
+                return "spotify_pause", {}
+            if "spotify_skip" in plugin_tools:
+                if any(w in t for w in ("previous song", "previous track", "prev track")):
+                    return "spotify_skip", {"direction": "previous"}
+                if any(w in t for w in ("skip song", "skip track", "next song", "next track")):
+                    return "spotify_skip", {"direction": "next"}
+            if "spotify_volume" in plugin_tools:
+                m = re.search(r"(?:set\s+)?(?:spotify\s+|music\s+)?volume(?:\s+to)?\s+(\d{1,3})", t)
+                if m:
+                    return "spotify_volume", {"level": int(m.group(1))}
+            if "spotify_search" in plugin_tools:
+                m = re.search(r"(?:search\s+spotify(?:\s+for)?|find\s+music(?:\s+for)?)\s+(.+)", t)
+                if m:
+                    return "spotify_search", {"query": m.group(1).strip()}
+            if "spotify_queue" in plugin_tools:
+                m = re.search(r"(?:add\s+(.+?)\s+to\s+(?:spotify\s+)?queue|queue\s+(?:song\s+)?(.+))", t)
+                if m:
+                    q = (m.group(1) or m.group(2) or "").strip()
+                    if q:
+                        return "spotify_queue", {"query": q}
+                if any(w in t for w in ("spotify queue", "what's in my queue", "show music queue")):
+                    return "spotify_queue", {}
+            if "spotify_play" in plugin_tools:
+                if any(w in t for w in ("resume spotify", "resume music", "play spotify")):
+                    return "spotify_play", {}
+                m = re.search(r"^play\s+(.+?)(?:\s+on\s+spotify)?$", t)
+                if m:
+                    return "spotify_play", {"query": m.group(1).strip()}
+
+            for tool in plugin_tools.values():
+                phrases = getattr(tool, "trigger_phrases", None) or []
+                if any(p.lower() in t for p in phrases if p):
+                    return tool.name, {}
+                if tool.name.lower() in t:
+                    return tool.name, {}
 
         return None
 
@@ -203,6 +256,15 @@ class AtlasOSAI:
                 lines.append(f"- **{p.get('name')}** v{p.get('version')} — {state}")
             return "\n".join(lines)
 
+        elif tool_name == "spotify_whats_playing" and isinstance(data, dict):
+            if not data.get("active") or not data.get("track"):
+                return str(data.get("message", "Nothing is playing on Spotify right now."))
+            tr = data["track"]
+            dev = (data.get("device") or {}).get("name", "")
+            lyric = f"\n> {data['current_lyric']}" if data.get("current_lyric") else ""
+            on_dev = f" on `{dev}`" if dev else ""
+            return f"**Now Playing:** **{tr.get('name')}** — {tr.get('artist')} ({tr.get('album')}){on_dev}{lyric}"
+
         return str(data)
 
     async def process_message(
@@ -219,16 +281,28 @@ class AtlasOSAI:
 
         effective_model = model_id if model_id and model_id not in ("default",) else None
 
-        # 1. Check for direct OS tool intent
+        # 1. Check for direct OS / plugin tool intent
         matched_intent = self._match_system_intent(clean_text)
         if matched_intent:
             tool_name, tool_args = matched_intent
-            res = await self.tool_registry.execute(tool_name, **tool_args)
+            exec_kwargs = dict(tool_args)
+            if kwargs.get("confirmation_id"):
+                exec_kwargs["_confirmation_id"] = kwargs["confirmation_id"]
+            res = await self.tool_registry.execute(tool_name, **exec_kwargs)
             if res.success:
                 formatted = self._format_tool_response(tool_name, res.data)
                 return AtlasAIResponse(content=formatted, tool_used=tool_name, tool_data=res.data)
-            else:
-                return AtlasAIResponse(content=f"Error executing {tool_name}: {res.error}", tool_used=tool_name)
+            if isinstance(res.data, dict) and res.data.get("confirmation_required"):
+                cid = res.data.get("confirmation_id")
+                return AtlasAIResponse(
+                    content=(
+                        f"On-screen confirmation required before running `{tool_name}` "
+                        f"(risk: `{res.data.get('risk_level')}`, confirmation_id: `{cid}`)."
+                    ),
+                    tool_used=tool_name,
+                    tool_data=res.data,
+                )
+            return AtlasAIResponse(content=f"Error executing {tool_name}: {res.error}", tool_used=tool_name)
 
         # 2. Check for relevant RAG context
         rag_context = ""

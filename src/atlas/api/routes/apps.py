@@ -7,6 +7,7 @@ from typing import Any
 from fastapi import APIRouter, Depends, HTTPException, Request
 
 from atlas.api.auth import require_admin_access, require_auth
+from atlas.plugins.permissions import PermissionDeniedError
 
 router = APIRouter(prefix="/apps", tags=["apps"])
 
@@ -48,7 +49,12 @@ async def launch_app(
 ) -> dict[str, Any]:
     if await runtime.get_app(app_id) is None:
         raise HTTPException(status_code=404, detail=f"App '{app_id}' not found")
-    return dict(await runtime.launch(app_id))
+    try:
+        return dict(await runtime.launch(app_id))
+    except PermissionDeniedError as exc:
+        raise HTTPException(status_code=403, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 
 @router.post("/{app_id}/stop")

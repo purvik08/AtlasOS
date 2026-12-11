@@ -55,6 +55,14 @@ def _wire_composition_root(atlas_app: Any, config: Any, data_dir: str) -> None:
         from atlas.bluetooth import BluetoothService
         container.register_instance("bluetooth_service", BluetoothService())
 
+    if not container.is_registered("plugin_runtime"):
+        from atlas.plugins.runtime import PluginRuntime
+        plugins_dir = getattr(config, "plugins_dir", "./plugins") if config is not None else "./plugins"
+        container.register_instance(
+            "plugin_runtime",
+            PluginRuntime(plugins_dir=plugins_dir, data_dir=data_dir),
+        )
+
 
 def create_api_app(atlas_app: Any, *, data_dir: str | None = None) -> FastAPI:
     """Build the FastAPI application, wire security middleware, and mount routers under ``/v1``."""
@@ -86,6 +94,18 @@ def create_api_app(atlas_app: Any, *, data_dir: str | None = None) -> FastAPI:
             from atlas.bluetooth import BluetoothService
             bt_svc = BluetoothService()
     app.state.bluetooth_service = bt_svc
+
+    plugin_rt = getattr(atlas_app, "plugin_runtime", None)
+    if plugin_rt is None:
+        container = getattr(atlas_app, "container", None)
+        if container is not None and hasattr(container, "is_registered") and container.is_registered("plugin_runtime"):
+            plugin_rt = container.resolve("plugin_runtime")
+        else:
+            from atlas.plugins.runtime import PluginRuntime
+            plugins_dir = getattr(config, "plugins_dir", "./plugins") if config is not None else "./plugins"
+            plugin_rt = PluginRuntime(plugins_dir=plugins_dir, data_dir=data)
+    app.state.plugin_runtime = plugin_rt
+    app.state.app_runtime = plugin_rt
     if config is not None:
         api_keys = AuthManager(config)
         app.state.auth_manager = api_keys
@@ -162,6 +182,7 @@ def create_api_app(atlas_app: Any, *, data_dir: str | None = None) -> FastAPI:
         "rag_router",
         "bluetooth_router",
         "apps_router",
+        "confirmations_router",
     ):
         app.include_router(getattr(r, name), prefix=API_PREFIX, dependencies=auth_deps)
 

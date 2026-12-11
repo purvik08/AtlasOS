@@ -76,7 +76,34 @@ StandardError=append:/home/atlas/AtlasOS/logs/kiosk.log
 WantedBy=graphical.target
 UNIT
 
+cat > /etc/systemd/system/atlas-helper.service << 'UNIT'
+[Unit]
+Description=Atlas OS Privileged Machine-Control Helper Daemon
+Before=atlas-api.service atlas-kiosk.service
+After=local-fs.target
+
+[Service]
+Type=simple
+User=root
+WorkingDirectory=/home/atlas/AtlasOS
+Environment=ATLAS_DATA_DIR=/home/atlas/AtlasOS/data
+Environment=ATLAS_HELPER_SOCKET=/run/atlas/helper.sock
+Environment=ATLAS_HELPER_ALLOW_SHELL=0
+RuntimeDirectory=atlas
+RuntimeDirectoryMode=0755
+ExecStart=/home/atlas/AtlasOS/.venv/bin/atlas-helper
+Restart=on-failure
+RestartSec=3
+PrivateTmp=yes
+StandardOutput=append:/home/atlas/AtlasOS/logs/helper.log
+StandardError=append:/home/atlas/AtlasOS/logs/helper.log
+
+[Install]
+WantedBy=multi-user.target
+UNIT
+
 systemctl enable atlas-firstboot.service
+systemctl enable atlas-helper.service
 systemctl enable atlas-api.service
 systemctl enable atlas-kiosk.service
 

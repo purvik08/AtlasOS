@@ -13,6 +13,7 @@ Rectangle {
     readonly property var items: [
         { label: "Home", icon: "\u25CF" },
         { label: "Chat", icon: "\u2318" },
+        { label: "Apps", icon: "\u25A3" },
         { label: "Models", icon: "\u25A6" },
         { label: "Network", icon: "\u25C8" },
         { label: "Voice", icon: "\u25B2" },
@@ -22,7 +23,7 @@ Rectangle {
 
     Column {
         anchors.fill: parent
-        anchors.topMargin: 18
+        anchors.topMargin: 12
         spacing: 4
 
         Repeater {
@@ -30,7 +31,7 @@ Rectangle {
 
             Rectangle {
                 width: root.width - 12
-                height: 76
+                height: 68
                 anchors.horizontalCenter: parent.horizontalCenter
                 radius: Theme.radiusMd
                 color: index === root.currentIndex ? Theme.bgElevated : "transparent"

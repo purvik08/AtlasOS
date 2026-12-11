@@ -67,6 +67,13 @@ apt-get install -y --no-install-recommends \
     wireplumber \
     libspa-0.2-bluetooth
 
+# Spotify Connect receiver (raspotify / librespot, Premium account required for Connect)
+mkdir -p /etc/apt/keyrings
+if curl -fsSL https://dtcooper.github.io/raspotify/key.asc | gpg --dearmor -o /etc/apt/keyrings/raspotify.gpg 2>/dev/null; then
+    echo "deb [signed-by=/etc/apt/keyrings/raspotify.gpg] https://dtcooper.github.io/raspotify raspotify main" > /etc/apt/sources.list.d/raspotify.list
+    apt-get update && apt-get install -y --no-install-recommends raspotify || true
+fi
+
 # Runtime utilities
 apt-get install -y --no-install-recommends \
     policykit-1 \

@@ -37,16 +37,74 @@ Item {
         }
     }
 
-    // Centre: animated face
+    // Centre: animated face + quick plugin launcher grid
     RobotFace {
         anchors.centerIn: parent
-        anchors.verticalCenterOffset: -30
+        anchors.verticalCenterOffset: launcherModel.apps.length > 0 ? -75 : -30
         mood: appState.mood
         micLevel: appState.micLevel
     }
 
+    // Home App Launcher Grid (installed plugins as tappable icons)
+    Row {
+        id: homeAppGrid
+        visible: launcherModel.apps.length > 0
+        anchors.bottom: statsRow.top
+        anchors.bottomMargin: 18
+        anchors.horizontalCenter: parent.horizontalCenter
+        spacing: 12
+
+        Repeater {
+            model: launcherModel.apps
+            delegate: Rectangle {
+                width: 118
+                height: 82
+                radius: Theme.radiusMd
+                color: Theme.bgPanel
+                border.color: modelData.running ? Theme.success : Theme.borderSubtle
+                border.width: modelData.running ? 2 : 1
+
+                Column {
+                    anchors.centerIn: parent
+                    spacing: 4
+                    width: parent.width - 12
+
+                    Text {
+                        visible: !(modelData.icon && modelData.icon.indexOf("file:") === 0)
+                        text: modelData.icon || "\u25A3"
+                        color: modelData.running ? Theme.success : Theme.accentCyan
+                        font.pixelSize: 24
+                        anchors.horizontalCenter: parent.horizontalCenter
+                    }
+                    Image {
+                        visible: modelData.icon && modelData.icon.indexOf("file:") === 0
+                        source: (modelData.icon && modelData.icon.indexOf("file:") === 0) ? modelData.icon : ""
+                        width: 28; height: 28
+                        fillMode: Image.PreserveAspectFit
+                        anchors.horizontalCenter: parent.horizontalCenter
+                    }
+                    Text {
+                        text: modelData.name || modelData.id
+                        color: Theme.textPrimary
+                        font.pixelSize: 11
+                        font.bold: true
+                        elide: Text.ElideRight
+                        horizontalAlignment: Text.AlignHCenter
+                        width: parent.width
+                    }
+                }
+
+                MouseArea {
+                    anchors.fill: parent
+                    onClicked: launcherModel.launchApp(modelData.id)
+                }
+            }
+        }
+    }
+
     // Bottom ribbon: live stats
     Row {
+        id: statsRow
         anchors.bottom: parent.bottom
         anchors.bottomMargin: 22
         anchors.horizontalCenter: parent.horizontalCenter

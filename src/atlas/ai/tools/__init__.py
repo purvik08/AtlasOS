@@ -32,8 +32,9 @@ def create_default_tool_registry(
     voice_manager: Any | None = None,
     network_service: Any | None = None,
     plugin_manager: Any | None = None,
+    plugin_runtime: Any | None = None,
 ) -> ToolRegistry:
-    """Instantiate and populate the default tool registry."""
+    """Instantiate and populate the default tool registry (including enabled plugins)."""
     registry = ToolRegistry()
 
     if model_registry is None:
@@ -48,6 +49,8 @@ def create_default_tool_registry(
         voice_manager = _resolve_from_container(container, "voice_manager")
     if plugin_manager is None:
         plugin_manager = _resolve_from_container(container, "plugin_manager")
+    if plugin_runtime is None:
+        plugin_runtime = _resolve_from_container(container, "plugin_runtime")
 
     # System tools
     registry.register(GetSystemMetricsTool())
@@ -68,8 +71,29 @@ def create_default_tool_registry(
     # Voice tools
     registry.register(GetVoiceStatusTool(voice_manager=voice_manager))
 
-    # Plugin tools
-    registry.register(ListPluginsTool(plugin_manager=plugin_manager))
+    # Plugin tools (built-in inspection + auto-registered Manifest v2 plugin tools)
+    registry.register(
+        ListPluginsTool(
+            plugin_manager=plugin_manager or (getattr(plugin_runtime, "manager", None)),
+        )
+    )
+
+    if plugin_runtime is None:
+        from pathlib import Path
+        from atlas.plugins.runtime import PluginRuntime
+
+        cfg = _resolve_from_container(container, "config")
+        p_dir = getattr(cfg, "plugins_dir", "./plugins") if cfg is not None else "./plugins"
+        d_dir = getattr(cfg, "data_dir", "./data") if cfg is not None else "./data"
+        if Path(p_dir).exists():
+            plugin_runtime = PluginRuntime(plugins_dir=p_dir, data_dir=d_dir)
+
+    if plugin_runtime is not None:
+        broker = getattr(plugin_runtime, "confirmations", None)
+        if broker is not None:
+            registry.set_confirmation_broker(broker)
+        if hasattr(plugin_runtime, "sync_ai_tools"):
+            plugin_runtime.sync_ai_tools(registry)
 
     # Runtime tools
     registry.register(GetRuntimeStatusTool(container=container))

@@ -1,0 +1,25 @@
+[Unit]
+Description=Atlas OS Privileged Machine-Control Helper Daemon
+Documentation=https://github.com/purvik08/AtlasOS
+Before=atlas-api.service atlas-kiosk.service
+After=local-fs.target systemd-udev-settle.service
+
+[Service]
+Type=simple
+User=root
+WorkingDirectory=/home/atlas/AtlasOS
+Environment=ATLAS_DATA_DIR=/home/atlas/AtlasOS/data
+Environment=ATLAS_HELPER_SOCKET=/run/atlas/helper.sock
+Environment=ATLAS_HELPER_ALLOW_SHELL=0
+RuntimeDirectory=atlas
+RuntimeDirectoryMode=0755
+ExecStart=/home/atlas/AtlasOS/.venv/bin/atlas-helper
+Restart=on-failure
+RestartSec=3
+NoNewPrivileges=no
+PrivateTmp=yes
+StandardOutput=append:/home/atlas/AtlasOS/logs/helper.log
+StandardError=append:/home/atlas/AtlasOS/logs/helper.log
+
+[Install]
+WantedBy=multi-user.target

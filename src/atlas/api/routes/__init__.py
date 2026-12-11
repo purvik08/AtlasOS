@@ -7,6 +7,7 @@ from atlas.api.routes.auth import router as auth_router
 from atlas.api.routes.bluetooth import router as bluetooth_router
 from atlas.api.routes.chat import chat_router, openai_router
 from atlas.api.routes.chat import router as sessions_router
+from atlas.api.routes.confirmations import router as confirmations_router
 from atlas.api.routes.memory import router as memory_router
 from atlas.api.routes.models import router as models_router
 from atlas.api.routes.network import router as network_router
@@ -22,6 +23,7 @@ __all__ = [
     "auth_router",
     "bluetooth_router",
     "chat_router",
+    "confirmations_router",
     "memory_router",
     "models_router",
     "network_router",

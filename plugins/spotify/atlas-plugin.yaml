@@ -1,0 +1,284 @@
+manifest_version: 2
+name: spotify
+version: 0.1.0
+description: Spotify Connect (raspotify) & Web API music player with OAuth PKCE, synced LRCLIB lyrics, Bluetooth audio device switching, and AI voice/chat control.
+author: Atlas OS
+license: MIT
+entry_point: main:Plugin
+atlas_version: ">=0.1.0"
+dependencies: []
+
+permissions:
+  - network
+  - audio
+  - bluetooth
+  - services
+  - ui.overlay
+
+ui:
+  name: Atlas Music
+  icon: "\u266B"
+  qml_entry: ui/Main.qml
+  fullscreen: true
+  category: media
+
+ai_tools:
+  - name: spotify_play
+    description: Play or resume Spotify music, optionally searching by song, artist, or playlist query or passing a Spotify URI.
+    handler: tool_play
+    permission_level: read_only
+    trigger_phrases:
+      - "play spotify"
+      - "resume music"
+      - "resume spotify"
+    parameters:
+      - name: query
+        type: string
+        description: Optional track, artist, or playlist search query to start playing
+        required: false
+      - name: uri
+        type: string
+        description: Optional spotify URI (track, album, or playlist)
+        required: false
+
+  - name: spotify_pause
+    description: Pause current Spotify playback.
+    handler: tool_pause
+    permission_level: read_only
+    trigger_phrases:
+      - "pause music"
+      - "pause spotify"
+      - "stop music"
+    parameters: []
+
+  - name: spotify_skip
+    description: Skip to the next or previous track on Spotify.
+    handler: tool_skip
+    permission_level: read_only
+    trigger_phrases:
+      - "skip song"
+      - "skip track"
+      - "next track"
+      - "next song"
+      - "previous track"
+    parameters:
+      - name: direction
+        type: string
+        description: "'next' (default) or 'previous'"
+        required: false
+        default: next
+
+  - name: spotify_search
+    description: Search Spotify tracks, albums, artists, and playlists.
+    handler: tool_search
+    permission_level: read_only
+    trigger_phrases:
+      - "search spotify"
+    parameters:
+      - name: query
+        type: string
+        description: Search query string
+        required: true
+      - name: limit
+        type: integer
+        description: Maximum results per category (default 8)
+        required: false
+        default: 8
+
+  - name: spotify_queue
+    description: View the Spotify playback queue or add a track/query to the queue.
+    handler: tool_queue
+    permission_level: read_only
+    trigger_phrases:
+      - "spotify queue"
+      - "what's in my queue"
+      - "show music queue"
+    parameters:
+      - name: query
+        type: string
+        description: Optional track query to search and append to queue
+        required: false
+      - name: uri
+        type: string
+        description: Optional Spotify track URI to add to queue
+        required: false
+
+  - name: spotify_volume
+    description: Set Spotify Connect playback volume percentage (0-100).
+    handler: tool_volume
+    permission_level: read_only
+    trigger_phrases:
+      - "spotify volume"
+    parameters:
+      - name: level
+        type: integer
+        description: Volume percentage between 0 and 100
+        required: true
+
+  - name: spotify_whats_playing
+    description: Return the currently playing Spotify track, artist, album, progress, device, and active synced lyric line.
+    handler: tool_whats_playing
+    permission_level: read_only
+    trigger_phrases:
+      - "what's playing"
+      - "whats playing"
+      - "current song"
+      - "what song is playing"
+    parameters: []
+
+api_routes:
+  - method: GET
+    path: /status
+    handler: route_status
+    description: Auth state, account profile, and raspotify service state
+    auth: user
+
+  - method: POST
+    path: /auth/start
+    handler: route_auth_start
+    description: Start Spotify OAuth PKCE authorization URL generation
+    auth: admin
+
+  - method: POST
+    path: /auth/complete
+    handler: route_auth_complete
+    description: Exchange OAuth code and persist tokens in SecretsManager
+    auth: admin
+
+  - method: POST
+    path: /auth/logout
+    handler: route_auth_logout
+    description: Clear stored Spotify OAuth tokens
+    auth: admin
+
+  - method: GET
+    path: /home
+    handler: route_home
+    description: Home screen payload (recently played, top tracks, playlists)
+    auth: user
+
+  - method: GET
+    path: /search
+    handler: route_search
+    description: Search Spotify catalog
+    auth: user
+
+  - method: GET
+    path: /library
+    handler: route_library
+    description: User saved tracks and albums
+    auth: user
+
+  - method: GET
+    path: /playlists
+    handler: route_playlists
+    description: User playlists
+    auth: user
+
+  - method: POST
+    path: /playlist-tracks
+    handler: route_playlist_tracks
+    description: Tracks inside a playlist
+    auth: user
+
+  - method: GET
+    path: /queue
+    handler: route_queue
+    description: Current playback queue
+    auth: user
+
+  - method: POST
+    path: /queue/add
+    handler: route_queue_add
+    description: Add URI to playback queue
+    auth: user
+
+  - method: GET
+    path: /devices
+    handler: route_devices
+    description: Spotify Connect devices, raspotify state, and Bluetooth audio devices
+    auth: user
+
+  - method: POST
+    path: /devices/transfer
+    handler: route_transfer_device
+    description: Transfer Spotify Connect playback to target device
+    auth: user
+
+  - method: POST
+    path: /bluetooth/connect
+    handler: route_bluetooth_connect
+    description: Connect Bluetooth audio speaker (auto-routed to PipeWire)
+    auth: admin
+
+  - method: GET
+    path: /now-playing
+    handler: route_now_playing
+    description: Playback state with synced LRCLIB lyrics and active line index
+    auth: user
+
+  - method: GET
+    path: /lyrics
+    handler: route_lyrics
+    description: Direct synced/plain lyrics lookup via LRCLIB
+    auth: user
+
+  - method: POST
+    path: /player/play
+    handler: route_play
+    description: Start or resume playback
+    auth: user
+
+  - method: POST
+    path: /player/pause
+    handler: route_pause
+    description: Pause playback
+    auth: user
+
+  - method: POST
+    path: /player/next
+    handler: route_next
+    description: Skip to next track
+    auth: user
+
+  - method: POST
+    path: /player/previous
+    handler: route_previous
+    description: Skip to previous track
+    auth: user
+
+  - method: POST
+    path: /player/seek
+    handler: route_seek
+    description: Seek to position_ms
+    auth: user
+
+  - method: POST
+    path: /player/shuffle
+    handler: route_shuffle
+    description: Toggle shuffle mode
+    auth: user
+
+  - method: POST
+    path: /player/repeat
+    handler: route_repeat
+    description: Set repeat mode (off, context, track)
+    auth: user
+
+  - method: POST
+    path: /player/volume
+    handler: route_volume
+    description: Set volume_percent (0-100)
+    auth: user
+
+  - method: POST
+    path: /raspotify/restart
+    handler: route_restart_raspotify
+    description: Restart raspotify Spotify Connect daemon via atlas-helper
+    auth: admin
+
+services:
+  - name: spotify-connect
+    entry: main:Plugin
+    auto_start: true
+    restart_policy: on-failure

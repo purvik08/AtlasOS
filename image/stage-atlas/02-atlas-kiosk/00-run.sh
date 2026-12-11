@@ -44,6 +44,18 @@ monitor.bluez.properties = {
 }
 WP_CONF
 
+# Configure raspotify (Spotify Connect) to output through PipeWire/PulseAudio as "Atlas OS"
+if [ -d /etc/raspotify ] || command -v librespot >/dev/null 2>&1; then
+    mkdir -p /etc/raspotify
+    cat > /etc/raspotify/conf << 'RASPOTIFY'
+LIBRESPOT_NAME="Atlas OS"
+LIBRESPOT_BACKEND="pulseaudio"
+LIBRESPOT_BITRATE="320"
+LIBRESPOT_DEVICE_TYPE="speaker"
+RASPOTIFY
+    systemctl enable raspotify 2>/dev/null || true
+fi
+
 systemctl disable avahi-daemon 2>/dev/null || true
 systemctl disable triggerhappy 2>/dev/null || true
 systemctl disable apt-daily.service 2>/dev/null || true

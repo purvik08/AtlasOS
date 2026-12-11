@@ -34,6 +34,7 @@ dependencies = [
 
 [project.scripts]
 atlas = "atlas.cli:cli"
+atlas-helper = "atlas.helper.daemon:main"
 
 [project.optional-dependencies]
 dev = [
